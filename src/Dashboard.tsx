@@ -338,6 +338,31 @@ function QuickActions({ onUpload, onHistory }: { onUpload: () => void; onHistory
   );
 }
 
+function SkinCareTips() {
+  const tips = [
+    { icon: Sparkles, title: "Nettoyez en douceur", text: "Utilisez de l’eau tiède et un nettoyant doux. Massez avec les doigts, sans frotter ni gratter la peau.", source: "American Academy of Dermatology", href: "https://www.aad.org/public/everyday-care/skin-care-basics/care/face-washing-101" },
+    { icon: ShieldCheck, title: "Hydratez si votre peau en a besoin", text: "Si votre peau est sèche ou inconfortable, appliquez une crème hydratante après le lavage, sans gestes brusques.", source: "American Academy of Dermatology", href: "https://www.aad.org/public/everyday-care/skin-care-basics/care/face-washing-101" },
+    { icon: Sun, title: "Protégez-vous du soleil", text: "Cherchez l’ombre, couvrez la peau avec des vêtements et utilisez une protection solaire SPF 30 minimum, renouvelée selon sa notice.", source: "NHS · protection solaire", href: "https://www.nhs.uk/live-well/seasonal-health/sunscreen-and-sun-safety/" },
+    { icon: CalendarDays, title: "Surveillez les changements", text: "Soyez attentif à une nouvelle tache ou à un grain de beauté qui change de taille, de forme ou de couleur. Demandez conseil à un professionnel de santé.", source: "NHS · changements cutanés", href: "https://www.nhs.uk/live-well/seasonal-health/sunscreen-and-sun-safety/" },
+  ];
+
+  return (
+    <section aria-labelledby="skin-care-tips-title" className="mt-8">
+      <div className="mb-3 flex items-center gap-2"><span className="grid size-8 place-items-center rounded-[8px] bg-[#eaf9f2] text-[#087f62]"><BookOpen size={15} /></span><div><h2 id="skin-care-tips-title" className="text-[14px] font-extrabold text-[#26343d] dark:text-white">Conseils pour prendre soin de votre peau</h2><p className="mt-0.5 text-[9px] text-[#7b858e] dark:text-slate-400">Quelques gestes simples pour la routine quotidienne.</p></div></div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {tips.map(({ icon: Icon, title, text, source, href }) => (
+          <article key={title} className="rounded-[10px] border border-[#e7e8ee] bg-white p-3 shadow-[0_5px_16px_rgba(55,57,92,0.035)] dark:border-white/10 dark:bg-[#101d1b]">
+            <div className="flex items-center gap-2"><span className="grid size-7 place-items-center rounded-[7px] bg-[#eaf9f2] text-[#087f62]"><Icon size={13} /></span><h3 className="text-[10px] font-extrabold text-[#303942] dark:text-slate-100">{title}</h3></div>
+            <p className="mt-2 text-[9px] leading-4 text-[#69737c] dark:text-slate-300">{text}</p>
+            <a href={href} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[8px] font-bold text-[#087f62] underline-offset-2 hover:underline dark:text-emerald-300">Source : {source}</a>
+          </article>
+        ))}
+      </div>
+      <p className="mt-2 rounded-[8px] bg-[#f5f9f7] px-3 py-2 text-[9px] leading-4 text-[#69737c] dark:bg-white/5 dark:text-slate-300">Ces conseils sont généraux et ne remplacent pas l’avis d’un professionnel de santé. En cas de changement rapide, de douleur ou de saignement, demandez un avis médical.</p>
+    </section>
+  );
+}
+
 function ResultView({ image, result, onBack, onNewAnalysis }: { image: SelectedImage | null; result: AnalysisResult; onBack: () => void; onNewAnalysis: () => void }) {
   const vigilanceStyles = result.vigilance ? {
     Faible: { bg: "bg-[#e8f8ee]", text: "text-[#087f62]", border: "border-[#bde8cf]", dot: "bg-[#0ba978]" },
@@ -492,7 +517,7 @@ export default function Home({ onLogout = () => undefined }: { onLogout?: () => 
             {section === "settings" ? <SettingsPanel profile={profile} onSaveProfile={saveProfile} language={language} onLanguageChange={updateLanguage} palette={palette} onPaletteChange={setPalette} fontSize={fontSize} onFontSizeChange={setFontSize} analysisCount={history.length} onClearHistory={() => { if (window.confirm(language === "fr" ? "Effacer tout l’historique des analyses ?" : "Clear all analysis history?")) { setHistory([]); setResult(null); toast.success(language === "fr" ? "Historique effacé." : "History cleared."); } }} onBack={() => setSection("dashboard")} /> : section === "history" ? <HistoryView items={history} onBack={resetAnalysis} onOpenItem={openHistoryItem} /> : status === "result" && result ? <ResultView image={image} result={result} onBack={() => { setStatus("idle"); setResult(null); }} onNewAnalysis={resetAnalysis} /> : (
               <div className="mx-auto max-w-[760px]">
                 <SectionHeading title={language === "fr" ? `Bonjour ${profile.name || "Ania"}, que souhaitez-vous analyser aujourd’hui ?` : `Hello ${profile.name || "Ania"}, what would you like to analyze today?`} description={language === "fr" ? "Mode démonstration actif : réponse simulée, IA de reconnaissance en préparation" : "Demo mode is active: simulated result, image-recognition AI is in development"} />
-                <div className="mx-auto mt-7 max-w-[670px]"><UploadComposer image={image} intake={intake} onIntakeChange={setIntake} status={status} onImageSelected={replaceImage} onRemoveImage={removeImage} onStartAnalysis={startAnalysis} /><TrustNote /><QuickActions onUpload={handleFilePicker} onHistory={() => setSection("history")} /></div>
+                <div className="mx-auto mt-7 max-w-[670px]"><UploadComposer image={image} intake={intake} onIntakeChange={setIntake} status={status} onImageSelected={replaceImage} onRemoveImage={removeImage} onStartAnalysis={startAnalysis} /><TrustNote /><QuickActions onUpload={handleFilePicker} onHistory={() => setSection("history")} /><SkinCareTips /></div>
                 <div className="mt-10 flex justify-center gap-5 text-[9px] text-[#9aa3a9]"><span className="flex items-center gap-1"><Info size={11} className="text-[#087f62]" /> N’utilisez pas de photo identifiante</span><span className="flex items-center gap-1"><Zap size={11} className="text-[#087f62]" /> Réponse simulée · IA en préparation</span></div>
               </div>
             )}
