@@ -1,5 +1,6 @@
 import Dashboard, { BrandMark } from "./Dashboard";
 import { useState, useEffect, useRef } from "react";
+import SkinExplorer from "./SkinExplorer";
 
 /* ------------------------------------------------------------------ */
 /*  DermaOrient – React (structure) + Tailwind CSS (design)            */
@@ -778,6 +779,7 @@ export default function App() {
             <Testimonials />
             <CtaBand go={go} />
             <ContactSection />
+            <SkinExplorer />
           </main>
         ) : (
           <main key={page} className="animate-fade-up px-5 py-12">
