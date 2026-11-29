@@ -53,6 +53,30 @@ type SelectedImage = {
   isDemo?: boolean;
 };
 
+type SkinIntake = {
+  onsetDate: string;
+  onsetUnknown: boolean;
+  bodyArea: string;
+  symptoms: string[];
+  evolution: string;
+  appearance: string[];
+  previousEpisodes: string;
+  triedTreatments: string;
+  additionalNotes: string;
+};
+
+const emptySkinIntake: SkinIntake = {
+  onsetDate: "",
+  onsetUnknown: false,
+  bodyArea: "",
+  symptoms: [],
+  evolution: "",
+  appearance: [],
+  previousEpisodes: "",
+  triedTreatments: "",
+  additionalNotes: "",
+};
+
 type Finding = {
   label: string;
   confidence: number;
@@ -62,6 +86,7 @@ type Finding = {
 type AnalysisResult = {
   date: string;
   demo?: boolean;
+  intake?: SkinIntake;
   vigilance?: Vigilance;
   title: string;
   summary: string;
@@ -220,8 +245,18 @@ function ImagePreview({ image, disabled, onRemove, onReplace }: { image: Selecte
   );
 }
 
-function UploadComposer({ image, description, status, onDescriptionChange, onImageSelected, onRemoveImage, onStartAnalysis }: { image: SelectedImage | null; description: string; status: AnalysisStatus; onDescriptionChange: (value: string) => void; onImageSelected: (image: SelectedImage) => void; onRemoveImage: () => void; onStartAnalysis: () => void }) {
+function UploadComposer({ image, intake, onIntakeChange, status, onImageSelected, onRemoveImage, onStartAnalysis }: { image: SelectedImage | null; intake: SkinIntake; onIntakeChange: (intake: SkinIntake) => void; status: AnalysisStatus; onImageSelected: (image: SelectedImage) => void; onRemoveImage: () => void; onStartAnalysis: (intake: SkinIntake) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const update = <K extends keyof SkinIntake>(key: K, value: SkinIntake[K]) => onIntakeChange({ ...intake, [key]: value });
+  const toggleListValue = (key: "symptoms" | "appearance", value: string) => {
+    const current = intake[key];
+    update(key, current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
+  };
+  const fieldClass = "mt-1.5 w-full rounded-[8px] border border-[#e1e7e4] bg-white px-3 py-2.5 text-[11px] text-[#303b45] outline-none transition focus:border-[#79c8a7] focus:ring-2 focus:ring-[#087f62]/10";
+  const labelClass = "block text-[10px] font-bold text-[#34414a]";
+  const checkOptions = (values: string[], selected: string[], onToggle: (value: string) => void) => (
+    <div className="mt-2 flex flex-wrap gap-2">{values.map((value) => <label key={value} className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[9px] font-medium transition", selected.includes(value) ? "border-[#8bd2b1] bg-[#eaf9f2] text-[#087f62]" : "border-[#e3e8e5] bg-white text-[#59656d] hover:border-[#b8dfcc]")}><input type="checkbox" checked={selected.includes(value)} onChange={() => onToggle(value)} className="accent-[#087f62]" />{value}</label>)}</div>
+  );
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -240,7 +275,7 @@ function UploadComposer({ image, description, status, onDescriptionChange, onIma
   };
 
   return (
-    <div className="overflow-hidden rounded-[12px] border border-[#e7e8ee] bg-white shadow-[0_13px_36px_rgba(55,57,92,0.07)]">
+    <form onSubmit={(event) => { event.preventDefault(); onStartAnalysis(intake); }} className="overflow-hidden rounded-[12px] border border-[#e7e8ee] bg-white shadow-[0_13px_36px_rgba(55,57,92,0.07)]">
       {image ? <ImagePreview image={image} disabled={status === "analyzing"} onRemove={onRemoveImage} onReplace={() => inputRef.current?.click()} /> : (
         <button disabled={status === "analyzing"} onClick={() => inputRef.current?.click()} className="flex w-full items-center gap-3 border-b border-dashed border-[#dfe3e5] px-4 py-4 text-left transition hover:bg-[#f9fffc] disabled:cursor-not-allowed disabled:opacity-60">
           <span className="grid size-10 place-items-center rounded-[9px] bg-[#eaf9f2] text-[#087f62]"><ImagePlus size={17} /></span>
@@ -249,18 +284,30 @@ function UploadComposer({ image, description, status, onDescriptionChange, onIma
         </button>
       )}
       <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleChange} />
-      <div className="px-3 py-3">
-        <textarea value={description} onChange={(event) => onDescriptionChange(event.target.value)} rows={2} placeholder="Décrivez vos symptômes, vos sensations (démangeaison, douleur) ou ajoutez une photo…" className="w-full resize-none bg-transparent px-1 text-[11px] leading-5 text-[#303b45] outline-none placeholder:text-[#9aa1a8]" aria-label="Description des symptômes" />
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button onClick={() => toast.info("Les raccourcis de symptômes arrivent dans la prochaine version.")} className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e6e6] bg-[#f8fbfa] px-2.5 py-1.5 text-[9px] font-semibold text-[#52616a] transition hover:border-[#a7dfc7] hover:text-[#087f62]"><Plus size={11} /> Ajouter un cliché</button>
-          <button aria-label="Prendre une photo" onClick={() => toast.info("La caméra sera disponible dans la version mobile.")} className="rounded-full p-1.5 text-[#51606a] transition hover:bg-[#eef8f4] hover:text-[#087f62]"><Camera size={13} /></button>
-          <button aria-label="Ajouter un document" onClick={() => toast.info("Les pièces jointes seront bientôt disponibles.")} className="rounded-full p-1.5 text-[#51606a] transition hover:bg-[#eef8f4] hover:text-[#087f62]"><Paperclip size={13} /></button>
-          <button disabled={status === "analyzing"} onClick={onStartAnalysis} className="ml-auto inline-flex items-center gap-1.5 rounded-[8px] bg-[#087f62] px-3 py-2 text-[9px] font-bold text-white shadow-[0_5px_12px_rgba(8,127,98,0.16)] transition hover:bg-[#056e55] disabled:cursor-wait disabled:opacity-70">
-            {status === "analyzing" ? <><LoaderCircle size={12} className="animate-spin" /> Analyse en cours</> : <>Lancer l’analyse <ArrowUpRight size={12} /></>}
-          </button>
+      <div className="space-y-4 px-4 py-4 sm:px-5">
+        <div><p className="text-[12px] font-extrabold text-[#26343d]">Quelques informations sur la zone</p><p className="mt-1 text-[9px] leading-4 text-[#7b858e]">Ces détails aideront à contextualiser la photo. Répondez selon ce que vous savez ; les champs sont facultatifs sauf la zone concernée.</p></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label className={labelClass} htmlFor="onset-date">Quand le problème est-il apparu ?</label><input id="onset-date" type="date" max={new Date().toISOString().slice(0, 10)} value={intake.onsetDate} disabled={intake.onsetUnknown} onChange={(event) => update("onsetDate", event.target.value)} className={fieldClass} /><label className="mt-2 inline-flex items-center gap-2 text-[9px] text-[#69737c]"><input type="checkbox" checked={intake.onsetUnknown} onChange={(event) => onIntakeChange({ ...intake, onsetUnknown: event.target.checked, onsetDate: event.target.checked ? "" : intake.onsetDate })} className="accent-[#087f62]" />Je ne connais pas la date exacte</label></div>
+          <div><label className={labelClass} htmlFor="body-area">Où se trouve la zone ? <span className="text-[#b24b4b]">*</span></label><select id="body-area" required value={intake.bodyArea} onChange={(event) => update("bodyArea", event.target.value)} className={fieldClass}><option value="">Choisir une zone</option><option>Visage ou cuir chevelu</option><option>Cou ou poitrine</option><option>Dos ou ventre</option><option>Bras ou mains</option><option>Jambes ou pieds</option><option>Autre zone externe</option><option>Je préfère ne pas préciser</option></select></div>
+        </div>
+        <fieldset><legend className={labelClass}>Que ressentez-vous ? (plusieurs réponses possibles)</legend>{checkOptions(["Démangeaison", "Douleur", "Brûlure", "Sensibilité", "Aucun de ces symptômes", "Autre"], intake.symptoms, (value) => toggleListValue("symptoms", value))}</fieldset>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label className={labelClass} htmlFor="evolution">Comment la zone évolue-t-elle ?</label><select id="evolution" value={intake.evolution} onChange={(event) => update("evolution", event.target.value)} className={fieldClass}><option value="">Choisir si vous le savez</option><option>S’améliore</option><option>Reste stable</option><option>S’aggrave ou s’étend</option><option>Évolue par épisodes</option><option>Je ne sais pas</option></select></div>
+          <div><label className={labelClass} htmlFor="previous-episodes">Est-ce déjà arrivé ?</label><select id="previous-episodes" value={intake.previousEpisodes} onChange={(event) => update("previousEpisodes", event.target.value)} className={fieldClass}><option value="">Choisir si vous le savez</option><option>Non, première fois</option><option>Oui, une fois</option><option>Oui, plusieurs fois</option><option>Je ne sais pas</option></select></div>
+        </div>
+        <fieldset><legend className={labelClass}>Qu’observez-vous sur la peau ? (plusieurs réponses possibles)</legend>{checkOptions(["Rougeur ou changement de couleur", "Petites bosses ou boutons", "Peau sèche ou squameuse", "Gonflement", "Cloque ou plaie", "Tache ou marque", "Je ne sais pas"], intake.appearance, (value) => toggleListValue("appearance", value))}</fieldset>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label className={labelClass} htmlFor="tried-treatments">Avez-vous déjà essayé un soin ?</label><input id="tried-treatments" value={intake.triedTreatments} onChange={(event) => update("triedTreatments", event.target.value)} maxLength={180} placeholder="Ex. crème, savon, médicament…" className={fieldClass} /></div>
+          <div><label className={labelClass} htmlFor="additional-notes">Autre détail utile (facultatif)</label><input id="additional-notes" value={intake.additionalNotes} onChange={(event) => update("additionalNotes", event.target.value)} maxLength={240} placeholder="Ex. changement récent, facteur déclenchant…" className={fieldClass} /></div>
+        </div>
+        <p className="rounded-[8px] bg-[#f5f9f7] px-3 py-2 text-[9px] leading-4 text-[#69737c]">N’indiquez pas votre nom ni d’autres informations identifiantes. En mode démo, ces réponses et la photo ne sont pas envoyées à une IA.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => toast.info("La caméra sera disponible dans la version mobile.")} className="rounded-full p-1.5 text-[#51606a] transition hover:bg-[#eef8f4] hover:text-[#087f62]" aria-label="Prendre une photo"><Camera size={13} /></button>
+          <button type="button" onClick={() => toast.info("Les pièces jointes seront bientôt disponibles.")} className="rounded-full p-1.5 text-[#51606a] transition hover:bg-[#eef8f4] hover:text-[#087f62]" aria-label="Ajouter un document"><Paperclip size={13} /></button>
+          <button type="submit" disabled={status === "analyzing"} className="ml-auto inline-flex items-center gap-1.5 rounded-[8px] bg-[#087f62] px-3 py-2 text-[9px] font-bold text-white shadow-[0_5px_12px_rgba(8,127,98,0.16)] transition hover:bg-[#056e55] disabled:cursor-wait disabled:opacity-70">{status === "analyzing" ? <><LoaderCircle size={12} className="animate-spin" /> Préparation</> : <>Continuer <ArrowUpRight size={12} /></>}</button>
         </div>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -270,7 +317,7 @@ function TrustNote() {
 
 function QuickActions({ onUpload, onHistory }: { onUpload: () => void; onHistory: () => void }) {
   const items = [
-    { title: "Tester avec une photo", description: "Le backend renvoie une réponse simulée", icon: Camera, action: onUpload },
+    { title: "Tester avec une photo", description: "Résultat local entièrement simulé", icon: Camera, action: onUpload },
     { title: "Historique de la session", description: "Résultats temporaires de démonstration", icon: FileText, action: onHistory },
   ];
   return (
@@ -312,6 +359,7 @@ function ResultView({ image, result, onBack, onNewAnalysis }: { image: SelectedI
         </div>
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
+        {result.demo && result.intake && <div className="rounded-[12px] border border-[#e7e8ee] bg-white p-4 shadow-[0_10px_28px_rgba(55,57,92,0.04)] md:col-span-2"><h3 className="text-[12px] font-extrabold text-[#25313b]">Récapitulatif des réponses</h3><p className="mt-1 text-[9px] leading-4 text-[#7b858e]">Ces informations restent dans cette session et n’ont pas été envoyées à une IA.</p><div className="mt-3 grid gap-2 text-[10px] sm:grid-cols-2"><p><strong>Apparition :</strong> {result.intake.onsetUnknown ? "Date inconnue" : result.intake.onsetDate || "Non renseignée"}</p><p><strong>Zone :</strong> {result.intake.bodyArea || "Non renseignée"}</p><p><strong>Ressenti :</strong> {result.intake.symptoms.join(", ") || "Non renseigné"}</p><p><strong>Évolution :</strong> {result.intake.evolution || "Non renseignée"}</p><p><strong>Aspect observé :</strong> {result.intake.appearance.join(", ") || "Non renseigné"}</p><p><strong>Épisodes précédents :</strong> {result.intake.previousEpisodes || "Non renseigné"}</p>{result.intake.triedTreatments && <p><strong>Soins essayés :</strong> {result.intake.triedTreatments}</p>}{result.intake.additionalNotes && <p><strong>Autre détail :</strong> {result.intake.additionalNotes}</p>}</div></div>}
         <div className="rounded-[12px] border border-[#e7e8ee] bg-white p-4 shadow-[0_10px_28px_rgba(55,57,92,0.04)]"><div className="flex items-center gap-2"><span className="grid size-7 place-items-center rounded-[7px] bg-[#edf4ff] text-[#5073a8]"><BookOpen size={14} /></span><h3 className="text-[12px] font-extrabold text-[#25313b]">Conseils généraux</h3></div><ul className="mt-3 space-y-2.5">{result.advice.map((item) => <li key={item} className="flex gap-2 text-[10px] leading-4 text-[#69737c]"><Check size={12} className="mt-0.5 shrink-0 text-[#087f62]" />{item}</li>)}</ul></div>
         <div className="rounded-[12px] border border-[#f1d7a3] bg-[#fffaf0] p-4"><div className="flex items-center gap-2"><span className="grid size-7 place-items-center rounded-[7px] bg-[#ffefc9] text-[#a76813]"><Stethoscope size={14} /></span><h3 className="text-[12px] font-extrabold text-[#5c491f]">À retenir</h3></div><p className="mt-3 text-[10px] leading-4 text-[#766342]">Cette orientation est indicative. Elle ne remplace pas un diagnostic médical, un examen clinique ou l’avis d’un dermatologue.</p><button onClick={() => toast.info("La recherche de praticiens sera disponible dans la prochaine version.")} className="mt-4 inline-flex items-center gap-1.5 text-[10px] font-bold text-[#9a6718] hover:text-[#704b0e]">Trouver un professionnel <ArrowUpRight size={12} /></button></div>
       </div>
@@ -360,7 +408,7 @@ export default function Home({ onLogout = () => undefined }: { onLogout?: () => 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [status, setStatus] = useState<AnalysisStatus>("idle");
   const [image, setImage] = useState<SelectedImage | null>(DEMO_IMAGE);
-  const [description, setDescription] = useState("");
+  const [intake, setIntake] = useState<SkinIntake>(emptySkinIntake);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>(initialHistory);
   const replaceImage = (nextImage: SelectedImage) => {
@@ -376,11 +424,11 @@ export default function Home({ onLogout = () => undefined }: { onLogout?: () => 
     setStatus("idle");
     setResult(null);
     removeImage();
-    setDescription("");
+    setIntake(emptySkinIntake);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const startAnalysis = async () => {
+  const startAnalysis = async (submittedIntake: SkinIntake) => {
     setStatus("analyzing");
     try {
       await new Promise((resolve) => window.setTimeout(resolve, 550));
@@ -399,6 +447,7 @@ export default function Home({ onLogout = () => undefined }: { onLogout?: () => 
       const nextResult: AnalysisResult = {
         date: `Aujourd’hui, ${timeLabel}`,
         demo: payload.demo === true,
+        intake: submittedIntake,
         title: payload.title || "Observations visuelles",
         summary: payload.quality_note || "Analyse expérimentale de l’image. Elle ne permet pas d’établir un diagnostic.",
         observations: payload.observations.map((item: unknown) => String(item)),
@@ -438,7 +487,7 @@ export default function Home({ onLogout = () => undefined }: { onLogout?: () => 
             {section === "settings" ? <SettingsPanel profile={profile} onSaveProfile={saveProfile} language={language} onLanguageChange={updateLanguage} palette={palette} onPaletteChange={setPalette} fontSize={fontSize} onFontSizeChange={setFontSize} analysisCount={history.length} onClearHistory={() => { if (window.confirm(language === "fr" ? "Effacer tout l’historique des analyses ?" : "Clear all analysis history?")) { setHistory([]); setResult(null); toast.success(language === "fr" ? "Historique effacé." : "History cleared."); } }} onBack={() => setSection("dashboard")} /> : section === "history" ? <HistoryView items={history} onBack={resetAnalysis} onOpenItem={openHistoryItem} /> : status === "result" && result ? <ResultView image={image} result={result} onBack={() => { setStatus("idle"); setResult(null); }} onNewAnalysis={resetAnalysis} /> : (
               <div className="mx-auto max-w-[760px]">
                 <SectionHeading title={language === "fr" ? `Bonjour ${profile.name || "Ania"}, que souhaitez-vous analyser aujourd’hui ?` : `Hello ${profile.name || "Ania"}, what would you like to analyze today?`} description={language === "fr" ? "Mode démonstration actif : réponse simulée, IA de reconnaissance en préparation" : "Demo mode is active: simulated result, image-recognition AI is in development"} />
-                <div className="mx-auto mt-7 max-w-[670px]"><UploadComposer image={image} description={description} status={status} onDescriptionChange={setDescription} onImageSelected={replaceImage} onRemoveImage={removeImage} onStartAnalysis={startAnalysis} /><TrustNote /><QuickActions onUpload={handleFilePicker} onHistory={() => setSection("history")} /></div>
+                <div className="mx-auto mt-7 max-w-[670px]"><UploadComposer image={image} intake={intake} onIntakeChange={setIntake} status={status} onImageSelected={replaceImage} onRemoveImage={removeImage} onStartAnalysis={startAnalysis} /><TrustNote /><QuickActions onUpload={handleFilePicker} onHistory={() => setSection("history")} /></div>
                 <div className="mt-10 flex justify-center gap-5 text-[9px] text-[#9aa3a9]"><span className="flex items-center gap-1"><Info size={11} className="text-[#087f62]" /> N’utilisez pas de photo identifiante</span><span className="flex items-center gap-1"><Zap size={11} className="text-[#087f62]" /> Réponse simulée · IA en préparation</span></div>
               </div>
             )}

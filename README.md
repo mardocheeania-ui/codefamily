@@ -2,7 +2,7 @@
 
 Ce dépôt contient uniquement l’interface React/Vite de DermaOrient. Il n’inclut pas le backend Python, ne requiert aucune clé API et ne contacte aucun service d’IA.
 
-Le bouton de démonstration affiche une réponse fixe directement dans le navigateur. Ce résultat est simulé et ne décrit ni n’analyse la photo ou le texte saisis. Il ne doit pas être utilisé pour prendre une décision de santé.
+Le formulaire recueille la date approximative d’apparition, la zone concernée, les symptômes ressentis, l’évolution, l’aspect visible, les épisodes précédents, les soins essayés et une note facultative. Les réponses restent en mémoire dans l’onglet et apparaissent dans le récapitulatif de démonstration ; elles ne sont pas envoyées à un backend ni à un service d’IA. Le bouton affiche une réponse fixe directement dans le navigateur : elle est simulée et ne décrit ni n’analyse la photo ou les réponses. Ne l’utilisez pas pour prendre une décision de santé.
 
 ## Lancer le projet
 
