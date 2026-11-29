@@ -10,6 +10,7 @@ const NAV = [
   ["Accueil", "accueil", "home"],
   ["Comment ça marche", "etapes", "steps"],
   ["Fonctionnalités", "fonctionnalites", "grid"],
+  ["Nouveautés", "guides", "spark"],
   ["Témoignages", "temoignages", "chat"],
   ["Contact", "contact", "mail"],
 ];
@@ -50,6 +51,7 @@ const ICONS = {
   home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
   steps: "M4 6h16M4 12h16M4 18h10",
   grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  book: "M5 4.5A2.5 2.5 0 017.5 2H20v17H7.5A2.5 2.5 0 005 21.5zM5 4.5v17M9 6h7M9 10h7",
   chat: "M4 5h16v11H9l-5 4z",
   mail: "M3 6h18v12H3zM3 7l9 7 9-7",
   menu: "M4 6h16M4 12h16M4 18h16",
@@ -244,11 +246,11 @@ function Hero({ go, goTo }) {
           Une première orientation pour votre peau, <span className="text-emerald-600 dark:text-emerald-400">à partir d'une photo</span>
         </h1>
         <p style={{ animationDelay: "240ms" }} className="mx-auto mt-5 max-w-xl animate-fade-up text-sm leading-relaxed text-slate-600 dark:text-slate-400 sm:text-base">
-          Photographiez la zone concernée. DermaOrient vous propose des hypothèses, un niveau de vigilance et des conseils clairs, puis vous oriente vers un professionnel de santé compétent.
+          Photographiez la zone concernée. Retrouvez aussi des conseils peau adaptés aux peaux foncées et au quotidien du Nord du Cameroun, ainsi que cinq dossiers détaillés sur des affections cutanées fréquentes.
         </p>
         <div style={{ animationDelay: "360ms" }} className="mt-7 flex animate-fade-up flex-wrap justify-center gap-3">
           <button onClick={() => go("signup")} className="rounded-lg bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition duration-200 hover:-translate-y-0.5 hover:bg-emerald-700 active:scale-95">Commencer l'analyse</button>
-          <button onClick={() => goTo("etapes")} className="rounded-lg border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-800 transition duration-200 hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10">Comment ça marche</button>
+          <button onClick={() => goTo("guides")} className="rounded-lg border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-800 transition duration-200 hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10">Découvrir les nouveaux dossiers</button>
         </div>
         <p className="mt-6 text-xs text-slate-500 dark:text-slate-400">+12 000 personnes et soignants orientés ce mois-ci</p>
       </div>
@@ -341,6 +343,73 @@ function Features() {
           </div>
         </Reveal>
       </div>
+    </section>
+  );
+}
+
+function GuideSpotlight({ go }) {
+  const conditions = ["Gale", "Teigne", "Impétigo", "Eczéma", "Acné"];
+
+  return (
+    <section id="guides" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-16 sm:py-20">
+      <Reveal>
+        <div className="relative isolate overflow-hidden rounded-[2rem] border border-emerald-100 bg-gradient-to-br from-white via-[#f4fbf7] to-[#e5f5ed] p-6 shadow-[0_24px_70px_rgba(16,90,64,0.10)] dark:border-white/10 dark:from-[#12201d] dark:via-[#12231f] dark:to-[#0e2d25] sm:p-8 lg:p-10">
+          <div className="derma-orbit pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-emerald-300/25 blur-3xl dark:bg-emerald-500/10" />
+          <div className="derma-orbit pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full bg-teal-300/20 blur-3xl dark:bg-teal-400/10" style={{ animationDelay: "-3s" }} />
+
+          <div className="relative mb-8 max-w-2xl">
+            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/80 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-800 shadow-sm dark:border-emerald-300/15 dark:bg-white/5 dark:text-emerald-200">
+              <span className="derma-sparkle h-2 w-2 rounded-full bg-emerald-500" /> Nouveautés DermaOrient
+            </span>
+            <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Des repères utiles, réunis en dossiers</h2>
+            <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">Deux espaces pour apprendre à prendre soin de votre peau et mieux comprendre les affections cutanées fréquentes, sans remplacer une consultation médicale.</p>
+          </div>
+
+          <div className="relative grid gap-4 lg:grid-cols-2">
+            <Reveal delay={80}>
+              <article className="group h-full rounded-3xl border border-white/80 bg-white/90 p-4 shadow-lg shadow-emerald-950/[0.04] transition duration-300 hover:-translate-y-1 hover:shadow-xl dark:border-white/10 dark:bg-[#10201c]/90 sm:p-5">
+                <div className="relative mb-5 h-44 overflow-hidden rounded-2xl bg-gradient-to-br from-[#e2f5ea] via-[#f3fbf6] to-[#ccebd9] dark:from-[#153c30] dark:via-[#18372f] dark:to-[#102a24]">
+                  <div className="derma-orbit pointer-events-none absolute -right-8 -top-12 h-40 w-40 rounded-full bg-white/70 blur-2xl dark:bg-emerald-300/10" />
+                  <div className="derma-folder-float absolute left-[8%] top-[17%] w-[66%] -rotate-6 rounded-2xl border border-emerald-100 bg-white/80 p-3 shadow-lg dark:border-white/10 dark:bg-[#0c1b18]/80">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-emerald-700/70 dark:text-emerald-300/70">Conseils peau</p>
+                    <p className="mt-2 text-xs font-bold text-slate-800 dark:text-white">Des gestes doux au quotidien</p>
+                    <div className="mt-3 flex flex-wrap gap-1.5"><span className="rounded-full bg-emerald-100 px-2 py-1 text-[8px] font-semibold text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-200">Hydratation</span><span className="rounded-full bg-amber-100 px-2 py-1 text-[8px] font-semibold text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">Soleil</span></div>
+                  </div>
+                  <div className="derma-folder-float absolute right-[7%] top-[28%] w-[56%] rotate-3 rounded-2xl border border-white bg-white p-3 shadow-xl dark:border-white/10 dark:bg-[#142722]" style={{ animationDelay: "-1.2s" }}>
+                    <div className="flex items-center gap-2"><span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"><Icon d={ICONS.shield} className="h-4 w-4" /></span><div><p className="text-[9px] font-bold text-slate-800 dark:text-white">Peaux foncées</p><p className="text-[8px] text-slate-500 dark:text-slate-400">Conseils adaptés</p></div></div>
+                    <div className="mt-3 h-1.5 w-4/5 rounded-full bg-emerald-200 dark:bg-emerald-400/20" /><div className="mt-1.5 h-1.5 w-3/5 rounded-full bg-slate-100 dark:bg-white/10" />
+                  </div>
+                </div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-emerald-700 dark:text-emerald-300">Conseils peau</p>
+                <h3 className="mt-1 text-xl font-extrabold text-slate-900 dark:text-white">Des gestes simples, adaptés à votre quotidien</h3>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">Soins doux, hydratation, soleil et surveillance des marques : des repères pensés avec une attention aux peaux foncées, à la chaleur et à la poussière du Nord camerounais.</p>
+                <button onClick={() => go("signup")} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white transition hover:-translate-y-0.5 hover:bg-emerald-800 active:scale-95 dark:bg-emerald-600 dark:hover:bg-emerald-500">Accéder aux conseils <Icon d={ICONS.right} className="h-3.5 w-3.5" /></button>
+              </article>
+            </Reveal>
+
+            <Reveal delay={180}>
+              <article className="group h-full rounded-3xl border border-white/80 bg-white/90 p-4 shadow-lg shadow-emerald-950/[0.04] transition duration-300 hover:-translate-y-1 hover:shadow-xl dark:border-white/10 dark:bg-[#10201c]/90 sm:p-5">
+                <div className="relative mb-5 h-44 overflow-hidden rounded-2xl bg-gradient-to-br from-[#e5f0ea] via-[#f8f8f1] to-[#dbece2] dark:from-[#17392f] dark:via-[#202b27] dark:to-[#112720]">
+                  <div className="derma-orbit pointer-events-none absolute -left-10 -top-12 h-40 w-40 rounded-full bg-lime-200/60 blur-2xl dark:bg-lime-300/10" />
+                  <div className="derma-folder-float absolute left-[9%] top-[16%] w-[66%] rotate-[5deg] rounded-2xl border border-emerald-100 bg-white/75 p-3 shadow-lg dark:border-white/10 dark:bg-[#0c1b18]/80">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-emerald-700/70 dark:text-emerald-300/70">Dossiers santé</p>
+                    <div className="mt-2.5 space-y-1.5">{conditions.slice(0, 3).map((name, index) => <div key={name} className="flex items-center gap-2 rounded-lg bg-white/90 px-2 py-1 dark:bg-white/[0.04]"><span className="grid h-4 w-4 place-items-center rounded bg-emerald-600/10 text-[8px] font-bold text-emerald-700 dark:text-emerald-300">0{index + 1}</span><span className="text-[9px] font-semibold text-slate-700 dark:text-slate-200">{name}</span></div>)}</div>
+                  </div>
+                  <div className="derma-folder-float absolute bottom-[12%] right-[7%] rounded-2xl border border-white bg-white px-3 py-2.5 shadow-xl dark:border-white/10 dark:bg-[#142722]" style={{ animationDelay: "-1.8s" }}>
+                    <div className="flex items-center gap-1.5"><Icon d={ICONS.book} className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-300" /><span className="text-[9px] font-bold text-slate-700 dark:text-slate-200">5 dossiers détaillés</span></div>
+                    <p className="mt-1 text-[8px] text-slate-500 dark:text-slate-400">Sources et images créditées</p>
+                  </div>
+                </div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-emerald-700 dark:text-emerald-300">Maladies fréquentes</p>
+                <h3 className="mt-1 text-xl font-extrabold text-slate-900 dark:text-white">Cinq fiches pour mieux s’informer</h3>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">Gale, teigne, impétigo, eczéma et acné : signes possibles, gestes prudents, situations qui méritent un avis médical, sources et quelques images cliniques créditées.</p>
+                <button onClick={() => go("signup")} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:-translate-y-0.5 hover:bg-slate-800 active:scale-95 dark:bg-white/10 dark:hover:bg-white/15">Découvrir les dossiers <Icon d={ICONS.right} className="h-3.5 w-3.5" /></button>
+              </article>
+            </Reveal>
+          </div>
+          <p className="relative mt-5 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">Ces ressources donnent des repères généraux et ne permettent pas de poser un diagnostic. En cas de doute ou de signe d’alerte, consultez un professionnel de santé.</p>
+        </div>
+      </Reveal>
     </section>
   );
 }
@@ -514,8 +583,8 @@ function Footer({ go, goTo }) {
           <div className="space-y-2">
             <button onClick={() => go("signup")} className={link}>Commencer</button>
             <button onClick={() => go("connexion")} className={link}>Connexion</button>
-            <button className={link}>Historique</button>
-            <button className={link}>Conseils santé</button>
+            <button onClick={() => goTo("guides")} className={link}>Conseils peau</button>
+            <button onClick={() => goTo("guides")} className={link}>Dossiers maladies</button>
           </div>
         </div>
         <div>
@@ -703,6 +772,7 @@ export default function App() {
           <main key="home" className="animate-fade-up">
             <Hero go={go} goTo={goTo} />
             <Marquee />
+            <GuideSpotlight go={go} />
             <Steps />
             <Features />
             <Testimonials />

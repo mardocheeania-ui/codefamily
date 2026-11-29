@@ -200,6 +200,40 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+.derma-orbit {
+  animation: derma-orbit-drift 8s ease-in-out infinite;
+}
+
+.derma-folder-float {
+  animation: derma-folder-float 5.5s ease-in-out infinite;
+}
+
+.derma-sparkle {
+  animation: derma-sparkle 2s ease-in-out infinite;
+}
+
+@keyframes derma-orbit-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-14px, 12px, 0) scale(1.08); }
+}
+
+@keyframes derma-folder-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -6px; }
+}
+
+@keyframes derma-sparkle {
+  0%, 100% { opacity: 0.55; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .derma-orbit,
+  .derma-folder-float,
+  .derma-sparkle {
+    animation: none !important;
+  }
+}
 
 /* DermaOrient dark workspace — tuned to the supplied dark-mode mockup. */
 .dark html,
