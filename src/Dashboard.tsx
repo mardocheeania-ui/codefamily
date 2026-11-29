@@ -1,0 +1,451 @@
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Bell,
+  BookOpen,
+  Bot,
+  CalendarDays,
+  Camera,
+  Check,
+  ChevronRight,
+  CircleHelp,
+  Clock3,
+  CreditCard,
+  FileText,
+  History,
+  ImagePlus,
+  Info,
+  LayoutDashboard,
+  LoaderCircle,
+  LogOut,
+  Menu,
+  MapPin,
+  Moon,
+  MoreHorizontal,
+  Paperclip,
+  Plus,
+  RotateCcw,
+  Search,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Stethoscope,
+  Sun,
+  Upload,
+  UserRound,
+  X,
+  Zap,
+} from "lucide-react";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { Toaster, toast } from "sonner";
+import SettingsPanel, { type FontSize, type Language, type Palette, type Profile } from "./SettingsPanel";
+
+
+type Section = "dashboard" | "history" | "settings";
+type AnalysisStatus = "idle" | "analyzing" | "result";
+type Vigilance = "Faible" | "Modérée" | "Élevée";
+
+type SelectedImage = {
+  name: string;
+  url: string;
+  file?: File;
+  size?: string;
+  isDemo?: boolean;
+};
+
+type Finding = {
+  label: string;
+  confidence: number;
+  tone: "emerald" | "amber" | "slate";
+};
+
+type AnalysisResult = {
+  date: string;
+  demo?: boolean;
+  vigilance?: Vigilance;
+  title: string;
+  summary: string;
+  findings?: Finding[];
+  observations?: string[];
+  advice: string[];
+};
+
+type HistoryItem = AnalysisResult & {
+  id: string;
+  image: string;
+  imageLabel: string;
+};
+
+const DEMO_IMAGE: SelectedImage = {
+  name: "photo-exemple.jpg",
+  size: "1,8 Mo",
+  isDemo: true,
+  url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='116' viewBox='0 0 160 116'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23e9c0a1'/%3E%3Cstop offset='1' stop-color='%23a96456'/%3E%3C/linearGradient%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='8'/%3E%3C/filter%3E%3C/defs%3E%3Crect width='160' height='116' fill='%23f2d9c5'/%3E%3Ccircle cx='42' cy='60' r='54' fill='url(%23g)' filter='url(%23b)'/%3E%3Ccircle cx='97' cy='46' r='34' fill='%23dbab8c' opacity='.85'/%3E%3Ccircle cx='104' cy='48' r='10' fill='%23a45d4f' opacity='.5'/%3E%3Cpath d='M0 93c36-17 73 20 160-8v31H0z' fill='%23f7e6d7' opacity='.7'/%3E%3C/svg%3E",
+};
+
+const initialHistory: HistoryItem[] = [];
+
+function cn(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(" ");
+}
+
+export function BrandMark({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className={cn("flex items-center gap-2.5", compact && "gap-2")}>
+      <div className="relative grid size-8 shrink-0 place-items-center rounded-[10px] bg-[#087f62] text-white shadow-[0_5px_12px_rgba(8,127,98,0.18)]">
+        <ShieldCheck size={17} strokeWidth={2.4} />
+        <span className="absolute -bottom-0.5 -right-0.5 grid size-3.5 place-items-center rounded-full border-2 border-white bg-[#b8f1dc] text-[#087f62]">
+          <Check size={8} strokeWidth={3} />
+        </span>
+      </div>
+      <div className="leading-none">
+        <p className="text-[13px] font-extrabold tracking-[-0.03em] text-[#17212b]">DermaOrient</p>
+        {!compact && <p className="mt-1 text-[8px] font-medium tracking-[0.03em] text-[#69737c]">Orientation Santé IA</p>}
+      </div>
+    </div>
+  );
+}
+
+function Sidebar({ section, mobileOpen, onSectionChange, onNewAnalysis, onClose, profile, language, onOpenSettings, onLogout, creditsRemaining, creditsTotal }: { section: Section; mobileOpen: boolean; onSectionChange: (section: Section) => void; onNewAnalysis: () => void; onClose: () => void; profile: Profile; language: Language; onOpenSettings: () => void; onLogout: () => void; creditsRemaining: number; creditsTotal: number }) {
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const t = language === "fr";
+  const navItems = [
+    { id: "dashboard" as const, label: t ? "Tableau de bord" : "Dashboard", icon: LayoutDashboard },
+    { id: "history" as const, label: t ? "Historique des analyses" : "Analysis history", icon: History },
+  ];
+
+  return (
+    <aside className={cn("fixed inset-y-0 left-0 z-50 flex h-screen min-h-screen w-[248px] shrink-0 flex-col overflow-y-auto border-r border-[#ececf1] bg-white transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0", mobileOpen ? "translate-x-0" : "-translate-x-full")}>
+      <div className="flex items-start justify-between px-5 pb-4 pt-5">
+        <BrandMark />
+        <button onClick={onClose} aria-label="Fermer le menu" className="rounded-full p-1.5 text-[#69737c] transition hover:bg-[#eef8f4] hover:text-[#087f62] lg:hidden"><X size={16} /></button>
+      </div>
+      <div className="px-5 pb-1 lg:hidden"><p className="text-[9px] font-medium uppercase tracking-[0.14em] text-[#087f62]">Menu patient</p></div>
+      <div className="px-3">
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <span className="text-[9px] font-medium text-[#69737c]">Orientation Santé IA</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#e5f9f0] px-2 py-1 text-[8px] font-bold text-[#087f62]">
+            <span className="size-1.5 rounded-full bg-[#0ba978]" /> Prototype local
+          </span>
+        </div>
+      </div>
+
+      <div className="px-3">
+        <button onClick={() => { onNewAnalysis(); onClose(); }} className="group flex w-full items-center justify-center gap-2 rounded-[7px] bg-[#087f62] px-3 py-3 text-[11px] font-bold text-white shadow-[0_5px_13px_rgba(8,127,98,0.16)] transition hover:bg-[#056e55]">
+          <Sparkles size={13} className="transition group-hover:rotate-12" />
+          Nouvelle analyse
+        </button>
+      </div>
+
+      <nav className="mt-3 space-y-1 px-3" aria-label="Navigation principale">
+        {navItems.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            onClick={() => { onSectionChange(id); onClose(); }}
+            className={cn(
+              "flex w-full items-center gap-2.5 rounded-[7px] px-3 py-2.5 text-left text-[10px] font-medium transition",
+              section === id ? "bg-[#ececfc] font-bold text-[#242846]" : "text-[#343d47] hover:bg-[#f6f7fa]",
+            )}
+          >
+            <Icon size={13} strokeWidth={section === id ? 2.4 : 1.8} />
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      <div className="mt-auto px-3 pb-16 lg:pb-9">
+        <div className="relative">
+          <button aria-label={t ? "Profil : ouvrir les paramètres et la déconnexion" : "Profile: open settings and sign out"} aria-expanded={profileMenuOpen} onClick={() => setProfileMenuOpen((open) => !open)} className="w-full rounded-[10px] bg-[#f1effe] px-3 py-3 text-left transition hover:bg-[#e9e7f8] focus:outline-none focus:ring-2 focus:ring-[#087f62]/30">
+            <span className="flex items-center gap-2.5">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#087f62] text-white"><UserRound size={13} /></span>
+              <span className="min-w-0"><span className="block text-[8px] font-semibold uppercase tracking-wide text-[#087f62]">{t ? "Profil" : "Profile"}</span><span className="block truncate text-[10px] font-bold text-[#1c2630]">{profile.name || (t ? "Mon profil" : "My profile")}</span><span className="block truncate text-[8px] font-medium text-[#69737c]">{profile.email || (t ? "Espace patient" : "Patient space")}</span></span>
+            </span>
+            <span className="mt-3 flex items-center justify-between text-[8px] font-medium text-[#69737c]"><span className="flex items-center gap-1"><Info size={10} /> Démo locale</span><span className="font-bold text-[#087f62]">{t ? "Accès Patient" : "Patient access"}</span></span>
+          </button>
+          {profileMenuOpen && <div className="absolute bottom-full left-0 right-0 z-[60] mb-2 rounded-[11px] border border-[#e5e8ee] bg-white p-2 shadow-[0_12px_32px_rgba(28,38,48,0.18)]">
+            <button onClick={() => { onOpenSettings(); setProfileMenuOpen(false); onClose(); }} className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-2 text-left text-[10px] font-bold text-[#303942] hover:bg-[#f4f7f6]"><Settings size={13} /> {t ? "Paramètres" : "Settings"}</button>
+            <div className="my-1 rounded-[7px] bg-[#f8fbfa] px-2.5 py-2"><div className="flex items-center justify-between text-[9px] font-bold text-[#52616a]"><span className="flex items-center gap-1.5"><CreditCard size={12} /> {t ? "Crédits du mois" : "Monthly credits"}</span><span>{creditsRemaining}/{creditsTotal}</span></div><div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#e4ebe7]"><div className="h-full rounded-full bg-[#087f62]" style={{ width: `${Math.max(0, Math.min(100, creditsRemaining / creditsTotal * 100))}%` }} /></div><p className="mt-1 text-[8px] text-[#69737c]">{t ? "analyses restantes" : "analyses remaining"}</p></div>
+            <button onClick={() => { setProfileMenuOpen(false); onLogout(); }} className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-2 text-left text-[10px] font-bold text-[#a34d59] hover:bg-[#fff0ef]"><LogOut size={13} /> {t ? "Déconnexion" : "Sign out"}</button>
+          </div>}
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function Topbar({ theme, onOpenMenu, onOpenProfile, onToggleTheme }: { theme: "light" | "dark"; onOpenMenu: () => void; onOpenProfile: () => void; onToggleTheme: () => void }) {
+  return (
+    <header className="sticky top-0 z-20 flex h-[58px] items-center justify-between border-b border-[#ececf1] bg-slate-50/95 px-5 backdrop-blur dark:bg-[#071312]/95 lg:px-8">
+      <div className="flex items-center gap-2.5 lg:hidden"><button onClick={onOpenMenu} aria-label="Ouvrir le menu" className="rounded-[7px] p-1.5 text-[#4e5964] transition hover:bg-[#eef8f4] hover:text-[#087f62]"><Menu size={18} /></button><BrandMark compact /></div>
+      <div className="hidden items-center gap-2 text-[9px] font-medium text-[#69737c] lg:flex">
+        <span className="size-1.5 rounded-full bg-[#078866]" /> Session active <span className="font-bold text-[#303b45]">NDO-7824</span>
+        <span className="mx-1 text-[#c7cbd0]">•</span>
+        <ShieldCheck size={10} className="text-[#087f62]" /> Prototype local
+      </div>
+      <div className="flex items-center gap-3 text-[#4e5964]">
+        <span className="hidden items-center gap-1.5 text-[9px] font-medium text-[#69737c] sm:flex"><Bot size={12} className="text-[#087f62]" /> Démo · modèle IA en préparation</span>
+        <button onClick={onToggleTheme} aria-label={theme === "dark" ? "Activer le mode clair" : "Activer le mode sombre"} title={theme === "dark" ? "Mode clair" : "Mode sombre"} className="rounded-full p-1.5 transition hover:bg-[#eef8f4] hover:text-[#087f62]">{theme === "dark" ? <Sun size={14} /> : <Moon size={14} />}</button>
+        <button aria-label="Aide" className="hidden rounded-full p-1.5 transition hover:bg-[#eef8f4] hover:text-[#087f62] sm:block"><CircleHelp size={14} /></button>
+        <button aria-label="Notifications" className="relative rounded-full p-1.5 transition hover:bg-[#eef8f4] hover:text-[#087f62]"><Bell size={14} /><span className="absolute right-1 top-1 size-1.5 rounded-full bg-[#ef9860] ring-2 ring-[#fafafe]" /></button>
+        <button aria-label="Ouvrir mon profil" title="Mon profil" onClick={onOpenProfile} className="grid size-7 place-items-center rounded-full bg-[#087f62] text-white shadow-sm transition hover:bg-[#056e55]"><UserRound size={13} /></button>
+      </div>
+    </header>
+  );
+}
+
+function SectionHeading({ eyebrow, title, description }: { eyebrow?: string; title: string; description?: string }) {
+  return (
+    <div className="text-center">
+      {eyebrow && <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#087f62]">{eyebrow}</p>}
+      <h1 className="text-[28px] font-extrabold leading-[1.06] tracking-[-0.045em] text-[#17212b] sm:text-[34px]">{title}</h1>
+      {description && <p className="mx-auto mt-3 max-w-[520px] text-[11px] leading-5 text-[#69737c]">{description}</p>}
+    </div>
+  );
+}
+
+function ImagePreview({ image, disabled, onRemove, onReplace }: { image: SelectedImage; disabled: boolean; onRemove: () => void; onReplace: () => void }) {
+  return (
+    <div className="flex items-center gap-3 border-b border-[#efeff3] px-3 py-2.5">
+      <img src={image.url} alt="Aperçu de la photo sélectionnée" className="size-10 rounded-[7px] object-cover ring-1 ring-black/5" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <p className="truncate text-[10px] font-bold text-[#26303a]">{image.name}</p>
+          <span className="rounded bg-[#d9f7e9] px-1.5 py-0.5 text-[8px] font-bold text-[#087f62]">Prêt</span>
+        </div>
+        <p className="mt-0.5 truncate text-[9px] text-[#77818a]">{image.isDemo ? "Illustration fictive · réponse simulée" : `${image.size ?? "Image locale"} · Image sélectionnée`}</p>
+      </div>
+      <button disabled={disabled} onClick={onReplace} className="inline-flex items-center gap-1 text-[9px] font-semibold text-[#59636d] transition hover:text-[#087f62] disabled:cursor-not-allowed disabled:opacity-50"><RotateCcw size={11} /> Remplacer</button>
+      <button disabled={disabled} onClick={onRemove} aria-label="Retirer l’image" className="rounded-full p-1 text-[#69737c] transition hover:bg-[#fff1f0] hover:text-[#b24b4b] disabled:cursor-not-allowed disabled:opacity-50"><X size={13} /></button>
+    </div>
+  );
+}
+
+function UploadComposer({ image, description, status, onDescriptionChange, onImageSelected, onRemoveImage, onStartAnalysis }: { image: SelectedImage | null; description: string; status: AnalysisStatus; onDescriptionChange: (value: string) => void; onImageSelected: (image: SelectedImage) => void; onRemoveImage: () => void; onStartAnalysis: () => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Veuillez sélectionner une image.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("L’image doit faire moins de 10 Mo.");
+      return;
+    }
+    const imageUrl = URL.createObjectURL(file);
+    onImageSelected({ name: file.name, file, size: `${(file.size / 1024 / 1024).toFixed(1)} Mo`, url: imageUrl });
+    event.target.value = "";
+  };
+
+  return (
+    <div className="overflow-hidden rounded-[12px] border border-[#e7e8ee] bg-white shadow-[0_13px_36px_rgba(55,57,92,0.07)]">
+      {image ? <ImagePreview image={image} disabled={status === "analyzing"} onRemove={onRemoveImage} onReplace={() => inputRef.current?.click()} /> : (
+        <button disabled={status === "analyzing"} onClick={() => inputRef.current?.click()} className="flex w-full items-center gap-3 border-b border-dashed border-[#dfe3e5] px-4 py-4 text-left transition hover:bg-[#f9fffc] disabled:cursor-not-allowed disabled:opacity-60">
+          <span className="grid size-10 place-items-center rounded-[9px] bg-[#eaf9f2] text-[#087f62]"><ImagePlus size={17} /></span>
+          <span><span className="block text-[11px] font-bold text-[#26303a]">Ajoutez une photo de la zone concernée</span><span className="mt-1 block text-[9px] text-[#7b858e]">JPG, PNG ou WEBP · 10 Mo maximum</span></span>
+          <Upload size={15} className="ml-auto text-[#087f62]" />
+        </button>
+      )}
+      <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleChange} />
+      <div className="px-3 py-3">
+        <textarea value={description} onChange={(event) => onDescriptionChange(event.target.value)} rows={2} placeholder="Décrivez vos symptômes, vos sensations (démangeaison, douleur) ou ajoutez une photo…" className="w-full resize-none bg-transparent px-1 text-[11px] leading-5 text-[#303b45] outline-none placeholder:text-[#9aa1a8]" aria-label="Description des symptômes" />
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button onClick={() => toast.info("Les raccourcis de symptômes arrivent dans la prochaine version.")} className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e6e6] bg-[#f8fbfa] px-2.5 py-1.5 text-[9px] font-semibold text-[#52616a] transition hover:border-[#a7dfc7] hover:text-[#087f62]"><Plus size={11} /> Ajouter un cliché</button>
+          <button aria-label="Prendre une photo" onClick={() => toast.info("La caméra sera disponible dans la version mobile.")} className="rounded-full p-1.5 text-[#51606a] transition hover:bg-[#eef8f4] hover:text-[#087f62]"><Camera size={13} /></button>
+          <button aria-label="Ajouter un document" onClick={() => toast.info("Les pièces jointes seront bientôt disponibles.")} className="rounded-full p-1.5 text-[#51606a] transition hover:bg-[#eef8f4] hover:text-[#087f62]"><Paperclip size={13} /></button>
+          <button disabled={status === "analyzing"} onClick={onStartAnalysis} className="ml-auto inline-flex items-center gap-1.5 rounded-[8px] bg-[#087f62] px-3 py-2 text-[9px] font-bold text-white shadow-[0_5px_12px_rgba(8,127,98,0.16)] transition hover:bg-[#056e55] disabled:cursor-wait disabled:opacity-70">
+            {status === "analyzing" ? <><LoaderCircle size={12} className="animate-spin" /> Analyse en cours</> : <>Lancer l’analyse <ArrowUpRight size={12} /></>}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TrustNote() {
+  return <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[9px] text-[#7b858e]"><Info size={11} className="text-[#087f62]" /> DermaOrient est un outil d’aide à l’orientation et ne remplace pas une consultation médicale.</p>;
+}
+
+function QuickActions({ onUpload, onHistory }: { onUpload: () => void; onHistory: () => void }) {
+  const items = [
+    { title: "Tester avec une photo", description: "Le backend renvoie une réponse simulée", icon: Camera, action: onUpload },
+    { title: "Historique de la session", description: "Résultats temporaires de démonstration", icon: FileText, action: onHistory },
+  ];
+  return (
+    <div className="mt-5 grid gap-2 sm:grid-cols-2">
+      {items.map(({ title, description, icon: Icon, action }) => (
+        <button key={title} onClick={action} className="group flex items-center gap-3 rounded-[8px] border border-[#eff0f4] bg-white px-3 py-3 text-left shadow-[0_4px_14px_rgba(56,58,91,0.025)] transition hover:-translate-y-0.5 hover:border-[#bce8d5] hover:shadow-[0_8px_20px_rgba(8,127,98,0.08)]">
+          <span className="grid size-7 shrink-0 place-items-center rounded-[6px] bg-[#eaf9f2] text-[#087f62] transition group-hover:bg-[#087f62] group-hover:text-white"><Icon size={13} /></span>
+          <span className="min-w-0"><span className="block truncate text-[9px] font-bold text-[#303942]">{title}</span><span className="mt-1 block truncate text-[8px] text-[#7b858e]">{description}</span></span>
+          <ChevronRight size={13} className="ml-auto shrink-0 text-[#a9b1b7] transition group-hover:translate-x-0.5 group-hover:text-[#087f62]" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ResultView({ image, result, onBack, onNewAnalysis }: { image: SelectedImage | null; result: AnalysisResult; onBack: () => void; onNewAnalysis: () => void }) {
+  const vigilanceStyles = result.vigilance ? {
+    Faible: { bg: "bg-[#e8f8ee]", text: "text-[#087f62]", border: "border-[#bde8cf]", dot: "bg-[#0ba978]" },
+    Modérée: { bg: "bg-[#fff4dd]", text: "text-[#a76813]", border: "border-[#f5d999]", dot: "bg-[#e5a43d]" },
+    Élevée: { bg: "bg-[#fff0ef]", text: "text-[#b24b4b]", border: "border-[#f2c4c0]", dot: "bg-[#d96863]" },
+  }[result.vigilance] : null;
+  return (
+    <div className="mx-auto max-w-[720px] animate-[fadeIn_240ms_ease-out]">
+      <button onClick={onBack} className="mb-5 inline-flex items-center gap-1.5 text-[10px] font-bold text-[#66727d] transition hover:text-[#087f62]"><ArrowLeft size={13} /> Retour à la nouvelle analyse</button>
+      {result.demo && <div role="status" className="mb-5 rounded-[10px] border border-[#f0cf83] bg-[#fff8e7] px-4 py-3 text-[10px] leading-5 text-[#69551f]"><strong className="font-extrabold">Mode démonstration — IA non connectée.</strong> Cette réponse est prédéfinie ; elle ne décrit pas la photo et aucune analyse réelle n’a été effectuée.</div>}
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div><p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#087f62]">{result.demo ? "Réponse simulée" : "Orientation indicative"}</p><h1 className="mt-2 text-[26px] font-extrabold tracking-[-0.04em] text-[#17212b]">{result.demo ? "Réponse de démonstration" : "Voici ce que nous observons"}</h1></div>
+        {result.demo ? <span className="w-fit rounded-full border border-[#f0cf83] bg-[#fff8e7] px-3 py-1.5 text-[10px] font-bold text-[#69551f]">DÉMO · IA non connectée</span> : vigilanceStyles && result.vigilance ? <span className={cn("inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-bold", vigilanceStyles.bg, vigilanceStyles.text, vigilanceStyles.border)}><span className={cn("size-1.5 rounded-full", vigilanceStyles.dot)} /> Vigilance {result.vigilance.toLowerCase()}</span> : <span className="w-fit rounded-full border border-[#dce5e1] bg-white px-3 py-1.5 text-[10px] font-bold text-[#52616a]">Description non diagnostique</span>}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[1fr_1.35fr]">
+        <div className="overflow-hidden rounded-[12px] border border-[#e7e8ee] bg-white shadow-[0_10px_28px_rgba(55,57,92,0.055)]">
+          {image ? <img src={image.url} alt={result.demo ? "Illustration fictive, aucune analyse de photo effectuée" : "Photo analysée"} className="h-[220px] w-full object-cover" /> : <div className="grid h-[220px] place-items-center bg-[#edf4f0] text-[#087f62]"><ImagePlus size={28} /></div>}
+          <div className="p-4"><p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8b949b]">{result.demo ? (image?.isDemo ? "Illustration fictive" : image ? "Photo reçue · non analysée" : "Aucune photo jointe") : "Photo analysée"}</p><p className="mt-1 truncate text-[11px] font-bold text-[#29333c]">{image?.name ?? "Aucune photo jointe"}</p><p className="mt-2 flex items-center gap-1 text-[9px] text-[#7b858e]"><Clock3 size={10} /> {result.date}</p></div>
+        </div>
+        <div className="rounded-[12px] border border-[#e7e8ee] bg-white p-4 shadow-[0_10px_28px_rgba(55,57,92,0.055)] sm:p-5">
+          <div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-bold text-[#087f62]">Synthèse</p><h2 className="mt-1 text-[18px] font-extrabold leading-tight tracking-[-0.03em] text-[#1d2933]">{result.title}</h2></div><span className="grid size-9 place-items-center rounded-[10px] bg-[#eaf9f2] text-[#087f62]"><Sparkles size={17} /></span></div>
+          <p className="mt-3 text-[11px] leading-5 text-[#69737c]">{result.summary}</p>
+          {result.observations?.length ? <ul className="mt-5 space-y-2.5">{result.observations.map((item, index) => <li key={`${index}-${item}`} className="flex gap-2 text-[10px] leading-4 text-[#3b4650]"><span className="mt-1 size-1.5 shrink-0 rounded-full bg-[#36bd8b]" />{item}</li>)}</ul> : <div className="mt-5 space-y-3">{(result.findings ?? []).map((finding) => <div key={finding.label}><div className="mb-1.5 flex items-center justify-between text-[10px]"><span className="font-semibold text-[#3b4650]">{finding.label}</span><span className="font-bold text-[#087f62]">{finding.confidence}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-[#edf0f1]"><div className={cn("h-full rounded-full", finding.tone === "emerald" ? "bg-[#36bd8b]" : finding.tone === "amber" ? "bg-[#e5a43d]" : "bg-[#9baeb4]")} style={{ width: `${finding.confidence}%` }} /></div></div>)}</div>}
+        </div>
+      </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="rounded-[12px] border border-[#e7e8ee] bg-white p-4 shadow-[0_10px_28px_rgba(55,57,92,0.04)]"><div className="flex items-center gap-2"><span className="grid size-7 place-items-center rounded-[7px] bg-[#edf4ff] text-[#5073a8]"><BookOpen size={14} /></span><h3 className="text-[12px] font-extrabold text-[#25313b]">Conseils généraux</h3></div><ul className="mt-3 space-y-2.5">{result.advice.map((item) => <li key={item} className="flex gap-2 text-[10px] leading-4 text-[#69737c]"><Check size={12} className="mt-0.5 shrink-0 text-[#087f62]" />{item}</li>)}</ul></div>
+        <div className="rounded-[12px] border border-[#f1d7a3] bg-[#fffaf0] p-4"><div className="flex items-center gap-2"><span className="grid size-7 place-items-center rounded-[7px] bg-[#ffefc9] text-[#a76813]"><Stethoscope size={14} /></span><h3 className="text-[12px] font-extrabold text-[#5c491f]">À retenir</h3></div><p className="mt-3 text-[10px] leading-4 text-[#766342]">Cette orientation est indicative. Elle ne remplace pas un diagnostic médical, un examen clinique ou l’avis d’un dermatologue.</p><button onClick={() => toast.info("La recherche de praticiens sera disponible dans la prochaine version.")} className="mt-4 inline-flex items-center gap-1.5 text-[10px] font-bold text-[#9a6718] hover:text-[#704b0e]">Trouver un professionnel <ArrowUpRight size={12} /></button></div>
+      </div>
+      <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end"><button onClick={onNewAnalysis} className="inline-flex items-center justify-center gap-2 rounded-[8px] bg-[#087f62] px-4 py-2.5 text-[10px] font-bold text-white shadow-[0_5px_12px_rgba(8,127,98,0.14)] transition hover:bg-[#056e55]"><Plus size={13} /> Nouvelle analyse</button></div>
+    </div>
+  );
+}
+
+function HistoryView({ items, onBack, onOpenItem }: { items: HistoryItem[]; onBack: () => void; onOpenItem: (item: HistoryItem) => void }) {
+  const [query, setQuery] = useState("");
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredItems = items.filter((item) => !normalizedQuery || `${item.title} ${item.summary} ${item.vigilance ?? ""} ${item.imageLabel}`.toLowerCase().includes(normalizedQuery));
+
+  return <div className="mx-auto max-w-[860px] animate-[fadeIn_240ms_ease-out]"><div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#087f62]">Votre suivi</p><h1 className="mt-2 text-[28px] font-extrabold tracking-[-0.04em] text-[#17212b]">Historique des analyses</h1><p className="mt-2 text-[11px] text-[#69737c]">Retrouvez vos précédentes observations indicatives.</p></div><button onClick={onBack} className="inline-flex w-fit items-center gap-2 rounded-[8px] border border-[#dce5e1] bg-white px-3 py-2 text-[10px] font-bold text-[#087f62] transition hover:border-[#9ed9bf]"><Plus size={13} /> Nouvelle analyse</button></div><div className="mt-6 flex items-center gap-2 rounded-[10px] border border-[#e7e8ee] bg-white px-3 py-2.5 shadow-[0_6px_18px_rgba(55,57,92,0.03)]"><Search size={14} className="text-[#9ba4ab]" /><input value={query} onChange={(event) => setQuery(event.target.value)} className="w-full bg-transparent text-[10px] outline-none placeholder:text-[#a6adb3]" placeholder="Rechercher dans vos analyses" aria-label="Rechercher dans vos analyses" /><button aria-label="Options de l’historique" className="rounded-md bg-[#f4f7f6] p-1.5 text-[#637079]"><MoreHorizontal size={14} /></button></div><div className="mt-4 space-y-3">{filteredItems.length > 0 ? filteredItems.map((item) => { const style = item.vigilance === "Faible" ? "bg-[#e8f8ee] text-[#087f62]" : item.vigilance === "Modérée" ? "bg-[#fff4dd] text-[#a76813]" : item.vigilance === "Élevée" ? "bg-[#fff0ef] text-[#b24b4b]" : "bg-[#eef1f3] text-[#69737c]"; return <button key={item.id} onClick={() => onOpenItem(item)} className="group flex w-full items-center gap-3 rounded-[12px] border border-[#e7e8ee] bg-white p-3 text-left shadow-[0_7px_20px_rgba(55,57,92,0.035)] transition hover:-translate-y-0.5 hover:border-[#bce8d5] sm:gap-4 sm:p-4"><img src={item.image} alt="" className="size-14 rounded-[9px] object-cover ring-1 ring-black/5 sm:size-16" /><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><span className="truncate text-[11px] font-extrabold text-[#29343d]">{item.title}</span><span className={cn("rounded-full px-2 py-1 text-[8px] font-bold", style)}>{item.vigilance ? `Vigilance ${item.vigilance}` : "Description indicative"}</span></span><span className="mt-1 block truncate text-[10px] text-[#7b858e]">{item.summary}</span><span className="mt-2 flex items-center gap-1 text-[9px] text-[#9aa3a9]"><CalendarDays size={10} /> {item.date}</span></span><ChevronRight size={15} className="shrink-0 text-[#a5afb5] transition group-hover:translate-x-0.5 group-hover:text-[#087f62]" /></button>; }) : <div className="rounded-[12px] border border-dashed border-[#dfe5e2] bg-white px-5 py-10 text-center text-[10px] text-[#7b858e]">Aucune analyse ne correspond à votre recherche.</div>}</div><p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[9px] text-[#7b858e]"><Info size={11} className="text-[#087f62]" /> Prototype local : les données d’historique restent en mémoire dans cette session.</p></div>;
+}
+
+export default function Home({ onLogout = () => undefined }: { onLogout?: () => void }) {
+  const [theme, setTheme] = useState<"light" | "dark">(() => localStorage.getItem("theme") === "dark" ? "dark" : "light");
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+  const toggleTheme = () => setTheme((current) => current === "light" ? "dark" : "light");
+  const [section, setSection] = useState<Section>("dashboard");
+  const [profile, setProfile] = useState<Profile>(() => {
+    const stored = localStorage.getItem("dermaorient-profile");
+    if (stored) { try { return JSON.parse(stored) as Profile; } catch { /* use saved registration fields */ } }
+    return { name: localStorage.getItem("dermaorient-name") || "Ania Dupont", email: localStorage.getItem("dermaorient-email") || "", phone: "", birthDate: "" };
+  });
+  const [language, setLanguage] = useState<Language>(() => localStorage.getItem("dermaorient-language") === "en" ? "en" : "fr");
+  const [palette, setPalette] = useState<Palette>(() => localStorage.getItem("dermaorient-palette") === "sage" ? "sage" : "forest");
+  const [fontSize, setFontSize] = useState<FontSize>(() => (localStorage.getItem("dermaorient-font-size") as FontSize) || "standard");
+  useEffect(() => {
+    document.documentElement.dataset.greenPalette = palette;
+    document.documentElement.dataset.fontScale = fontSize;
+    localStorage.setItem("dermaorient-palette", palette);
+    localStorage.setItem("dermaorient-font-size", fontSize);
+  }, [palette, fontSize]);
+  const saveProfile = (next: Profile) => {
+    setProfile(next);
+    localStorage.setItem("dermaorient-profile", JSON.stringify(next));
+    localStorage.setItem("dermaorient-name", next.name);
+    localStorage.setItem("dermaorient-email", next.email);
+  };
+  const updateLanguage = (next: Language) => { setLanguage(next); localStorage.setItem("dermaorient-language", next); };
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [status, setStatus] = useState<AnalysisStatus>("idle");
+  const [image, setImage] = useState<SelectedImage | null>(DEMO_IMAGE);
+  const [description, setDescription] = useState("");
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [history, setHistory] = useState<HistoryItem[]>(initialHistory);
+  const replaceImage = (nextImage: SelectedImage) => {
+    setImage(nextImage);
+  };
+
+  const removeImage = () => {
+    setImage(null);
+  };
+
+  const resetAnalysis = () => {
+    setSection("dashboard");
+    setStatus("idle");
+    setResult(null);
+    removeImage();
+    setDescription("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const startAnalysis = async () => {
+    setStatus("analyzing");
+    try {
+      await new Promise((resolve) => window.setTimeout(resolve, 550));
+      const payload = {
+        demo: true,
+        title: "Résultat de démonstration",
+        quality_note: "Réponse locale simulée pour présenter l’interface. Elle ne décrit pas la photo.",
+        observations: [
+          "Cette réponse fixe montre le parcours de démonstration de DermaOrient.",
+          "Aucune photo ni description n’a été analysée par une intelligence artificielle.",
+        ],
+        next_step: "N’utilisez pas cette démonstration pour une décision de santé.",
+        disclaimer: "DÉMONSTRATION — aucune analyse réelle de l’image n’a été effectuée.",
+      };
+      const timeLabel = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(new Date());
+      const nextResult: AnalysisResult = {
+        date: `Aujourd’hui, ${timeLabel}`,
+        demo: payload.demo === true,
+        title: payload.title || "Observations visuelles",
+        summary: payload.quality_note || "Analyse expérimentale de l’image. Elle ne permet pas d’établir un diagnostic.",
+        observations: payload.observations.map((item: unknown) => String(item)),
+        advice: [payload.next_step, payload.disclaimer].filter((item: unknown): item is string => typeof item === "string" && item.length > 0),
+      };
+      setResult(nextResult);
+      setStatus("result");
+      setHistory((current) => [{ id: `analysis-${Date.now()}`, image: image?.url ?? DEMO_IMAGE.url, imageLabel: image?.name ?? "Aucune photo jointe", ...nextResult }, ...current]);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (error) {
+      setStatus("idle");
+      toast.error(error instanceof Error ? error.message : "Impossible d’afficher la démonstration.");
+    }
+  };
+
+  const handleFilePicker = () => {
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    input?.click();
+  };
+
+  const openHistoryItem = (item: HistoryItem) => {
+    replaceImage({ name: item.imageLabel, url: item.image });
+    setResult(item);
+    setStatus("result");
+    setSection("dashboard");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  return (
+    <div className="dashboard-app min-h-screen bg-slate-50 text-[#17212b] dark:bg-[#071312]"><Toaster richColors position="top-right" />
+      <div className="flex min-h-screen">
+        <Sidebar mobileOpen={mobileMenuOpen} section={section} onSectionChange={(nextSection) => { setSection(nextSection); setResult(null); setStatus("idle"); }} onNewAnalysis={resetAnalysis} onClose={() => setMobileMenuOpen(false)} profile={profile} language={language} onOpenSettings={() => setSection("settings")} onLogout={onLogout} creditsRemaining={Math.max(0, 20 - Math.max(0, history.length - initialHistory.length))} creditsTotal={20} />
+        <button aria-label="Fermer le menu" onClick={() => setMobileMenuOpen(false)} className={cn("fixed inset-0 z-40 bg-black/60 backdrop-blur-[1px] lg:hidden", mobileMenuOpen ? "block" : "hidden")} />
+        <div className="min-w-0 flex-1">
+          <Topbar theme={theme} onOpenMenu={() => setMobileMenuOpen(true)} onToggleTheme={toggleTheme ?? (() => undefined)} onOpenProfile={() => { setSection("settings"); setResult(null); setStatus("idle"); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+          <main className={cn("px-4 pb-12 sm:px-7 lg:px-12", section === "dashboard" ? "pt-14 sm:pt-16 lg:pt-20" : "pt-11 lg:pt-16")}>
+            {section === "settings" ? <SettingsPanel profile={profile} onSaveProfile={saveProfile} language={language} onLanguageChange={updateLanguage} palette={palette} onPaletteChange={setPalette} fontSize={fontSize} onFontSizeChange={setFontSize} analysisCount={history.length} onClearHistory={() => { if (window.confirm(language === "fr" ? "Effacer tout l’historique des analyses ?" : "Clear all analysis history?")) { setHistory([]); setResult(null); toast.success(language === "fr" ? "Historique effacé." : "History cleared."); } }} onBack={() => setSection("dashboard")} /> : section === "history" ? <HistoryView items={history} onBack={resetAnalysis} onOpenItem={openHistoryItem} /> : status === "result" && result ? <ResultView image={image} result={result} onBack={() => { setStatus("idle"); setResult(null); }} onNewAnalysis={resetAnalysis} /> : (
+              <div className="mx-auto max-w-[760px]">
+                <SectionHeading title={language === "fr" ? `Bonjour ${profile.name || "Ania"}, que souhaitez-vous analyser aujourd’hui ?` : `Hello ${profile.name || "Ania"}, what would you like to analyze today?`} description={language === "fr" ? "Mode démonstration actif : réponse simulée, IA de reconnaissance en préparation" : "Demo mode is active: simulated result, image-recognition AI is in development"} />
+                <div className="mx-auto mt-7 max-w-[670px]"><UploadComposer image={image} description={description} status={status} onDescriptionChange={setDescription} onImageSelected={replaceImage} onRemoveImage={removeImage} onStartAnalysis={startAnalysis} /><TrustNote /><QuickActions onUpload={handleFilePicker} onHistory={() => setSection("history")} /></div>
+                <div className="mt-10 flex justify-center gap-5 text-[9px] text-[#9aa3a9]"><span className="flex items-center gap-1"><Info size={11} className="text-[#087f62]" /> N’utilisez pas de photo identifiante</span><span className="flex items-center gap-1"><Zap size={11} className="text-[#087f62]" /> Réponse simulée · IA en préparation</span></div>
+              </div>
+            )}
+          </main>
+        </div>
+      </div>
+      <div className="fixed bottom-4 left-4 right-4 z-10 flex items-center justify-between rounded-[10px] border border-[#e5e8ee] bg-white/95 px-3 py-2.5 shadow-[0_10px_28px_rgba(55,57,92,0.08)] backdrop-blur lg:hidden"><span className="text-[9px] font-bold text-[#51606a]">Session active · NDO-7824</span><button onClick={() => setSection("history")} className="inline-flex items-center gap-1.5 text-[9px] font-bold text-[#087f62]"><History size={12} /> Historique</button></div>
+    </div>
+  );
+}
