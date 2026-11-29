@@ -12,6 +12,8 @@ import {
   Clock3,
   CreditCard,
   FileText,
+  Folder,
+  FolderOpen,
   History,
   ImagePlus,
   Info,
@@ -41,7 +43,7 @@ import { Toaster, toast } from "sonner";
 import SettingsPanel, { type FontSize, type Language, type Palette, type Profile } from "./SettingsPanel";
 
 
-type Section = "dashboard" | "history" | "settings";
+type Section = "dashboard" | "history" | "advice" | "settings";
 type AnalysisStatus = "idle" | "analyzing" | "result";
 type Vigilance = "Faible" | "Modérée" | "Élevée";
 
@@ -137,6 +139,7 @@ function Sidebar({ section, mobileOpen, onSectionChange, onNewAnalysis, onClose,
   const navItems = [
     { id: "dashboard" as const, label: t ? "Tableau de bord" : "Dashboard", icon: LayoutDashboard },
     { id: "history" as const, label: t ? "Historique des analyses" : "Analysis history", icon: History },
+    { id: "advice" as const, label: t ? "Conseils peau" : "Skin care tips", icon: BookOpen },
   ];
 
   return (
@@ -338,28 +341,44 @@ function QuickActions({ onUpload, onHistory }: { onUpload: () => void; onHistory
   );
 }
 
-function SkinCareTips() {
-  const tips = [
-    { icon: Sparkles, title: "Nettoyez en douceur", text: "Utilisez de l’eau tiède et un nettoyant doux. Massez avec les doigts, sans frotter ni gratter la peau.", source: "American Academy of Dermatology", href: "https://www.aad.org/public/everyday-care/skin-care-basics/care/face-washing-101" },
-    { icon: ShieldCheck, title: "Hydratez si votre peau en a besoin", text: "Si votre peau est sèche ou inconfortable, appliquez une crème hydratante après le lavage, sans gestes brusques.", source: "American Academy of Dermatology", href: "https://www.aad.org/public/everyday-care/skin-care-basics/care/face-washing-101" },
-    { icon: Sun, title: "Protégez-vous du soleil", text: "Cherchez l’ombre, couvrez la peau avec des vêtements et utilisez une protection solaire SPF 30 minimum, renouvelée selon sa notice.", source: "NHS · protection solaire", href: "https://www.nhs.uk/live-well/seasonal-health/sunscreen-and-sun-safety/" },
-    { icon: CalendarDays, title: "Surveillez les changements", text: "Soyez attentif à une nouvelle tache ou à un grain de beauté qui change de taille, de forme ou de couleur. Demandez conseil à un professionnel de santé.", source: "NHS · changements cutanés", href: "https://www.nhs.uk/live-well/seasonal-health/sunscreen-and-sun-safety/" },
-  ];
+const adviceFolders = [
+  { id: "routine", title: "Routine quotidienne", summary: "Nettoyer la peau sans l’agresser", icon: Sparkles, details: ["Lavez le visage à l’eau tiède avec un nettoyant doux et non abrasif.", "Appliquez le produit avec le bout des doigts, puis séchez en tamponnant avec une serviette douce.", "Évitez de frotter. Pour le visage, limitez le lavage à deux fois par jour et après une forte transpiration."], source: "American Academy of Dermatology — Face washing 101", href: "https://www.aad.org/public/everyday-care/skin-care-basics/care/face-washing-101" },
+  { id: "hydration", title: "Hydratation", summary: "Aider la peau sèche ou inconfortable", icon: ShieldCheck, details: ["Si votre peau est sèche ou vous démange, appliquez une crème hydratante après le lavage.", "Étalez-la doucement, sans tirer ni frotter la peau.", "Si un produit provoque une réaction ou si l’inconfort persiste, demandez conseil à un professionnel de santé."], source: "American Academy of Dermatology — Face washing 101", href: "https://www.aad.org/public/everyday-care/skin-care-basics/care/face-washing-101" },
+  { id: "sun", title: "Protection contre le soleil", summary: "Associer ombre, vêtements et écran solaire", icon: Sun, details: ["Cherchez l’ombre et couvrez la peau avec des vêtements adaptés lorsque le soleil est fort.", "Choisissez une protection solaire SPF 30 minimum.", "Renouvelez-la selon les instructions du produit, notamment après la baignade, la transpiration ou le séchage avec une serviette."], source: "NHS — Sunscreen and sun safety", href: "https://www.nhs.uk/live-well/seasonal-health/sunscreen-and-sun-safety/" },
+  { id: "changes", title: "Surveiller les changements", summary: "Repérer les évolutions à faire vérifier", icon: CalendarDays, details: ["Soyez attentif à une nouvelle tache, un grain de beauté ou une zone qui change.", "Un changement de taille, de forme ou de couleur mérite d’être signalé à un professionnel de santé.", "En cas de changement rapide, de douleur ou de saignement, demandez un avis médical."], source: "NHS — Sunscreen and sun safety", href: "https://www.nhs.uk/live-well/seasonal-health/sunscreen-and-sun-safety/" },
+];
+
+function AdviceView() {
+  const [openFolderId, setOpenFolderId] = useState<string | null>(null);
+  const folder = adviceFolders.find((item) => item.id === openFolderId);
+
+  if (folder) {
+    return (
+      <div className="mx-auto max-w-[860px] animate-[fadeIn_240ms_ease-out]">
+        <button onClick={() => setOpenFolderId(null)} className="mb-5 inline-flex items-center gap-1.5 text-[10px] font-bold text-[#66727d] transition hover:text-[#087f62]"><ArrowLeft size={13} /> Retour aux dossiers</button>
+        <div className="rounded-[14px] border border-[#e7e8ee] bg-white p-5 shadow-[0_10px_28px_rgba(55,57,92,0.05)] dark:border-white/10 dark:bg-[#101d1b]">
+          <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-[11px] bg-[#eaf9f2] text-[#087f62]"><FolderOpen size={21} /></span><div><p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#087f62]">Dossier conseil</p><h1 className="mt-1 text-[22px] font-extrabold tracking-[-0.035em] text-[#17212b] dark:text-white">{folder.title}</h1><p className="mt-1 text-[10px] text-[#7b858e] dark:text-slate-400">{folder.summary}</p></div></div>
+          <ol className="mt-6 space-y-3">{folder.details.map((detail, index) => <li key={detail} className="flex gap-3 rounded-[9px] bg-[#f7faf8] p-3 text-[10px] leading-5 text-[#4f5c64] dark:bg-white/5 dark:text-slate-200"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#d9f4e7] text-[9px] font-extrabold text-[#087f62]">{index + 1}</span><span>{detail}</span></li>)}</ol>
+          <a href={folder.href} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-1.5 text-[9px] font-bold text-[#087f62] underline-offset-2 hover:underline dark:text-emerald-300">Lire la source : {folder.source} <ArrowUpRight size={11} /></a>
+          <p className="mt-5 rounded-[8px] bg-[#fff8e7] px-3 py-2.5 text-[9px] leading-4 text-[#766342]">Ces informations sont générales et ne remplacent pas l’avis d’un professionnel de santé.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <section aria-labelledby="skin-care-tips-title" className="mt-8">
-      <div className="mb-3 flex items-center gap-2"><span className="grid size-8 place-items-center rounded-[8px] bg-[#eaf9f2] text-[#087f62]"><BookOpen size={15} /></span><div><h2 id="skin-care-tips-title" className="text-[14px] font-extrabold text-[#26343d] dark:text-white">Conseils pour prendre soin de votre peau</h2><p className="mt-0.5 text-[9px] text-[#7b858e] dark:text-slate-400">Quelques gestes simples pour la routine quotidienne.</p></div></div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {tips.map(({ icon: Icon, title, text, source, href }) => (
-          <article key={title} className="rounded-[10px] border border-[#e7e8ee] bg-white p-3 shadow-[0_5px_16px_rgba(55,57,92,0.035)] dark:border-white/10 dark:bg-[#101d1b]">
-            <div className="flex items-center gap-2"><span className="grid size-7 place-items-center rounded-[7px] bg-[#eaf9f2] text-[#087f62]"><Icon size={13} /></span><h3 className="text-[10px] font-extrabold text-[#303942] dark:text-slate-100">{title}</h3></div>
-            <p className="mt-2 text-[9px] leading-4 text-[#69737c] dark:text-slate-300">{text}</p>
-            <a href={href} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[8px] font-bold text-[#087f62] underline-offset-2 hover:underline dark:text-emerald-300">Source : {source}</a>
-          </article>
-        ))}
-      </div>
-      <p className="mt-2 rounded-[8px] bg-[#f5f9f7] px-3 py-2 text-[9px] leading-4 text-[#69737c] dark:bg-white/5 dark:text-slate-300">Ces conseils sont généraux et ne remplacent pas l’avis d’un professionnel de santé. En cas de changement rapide, de douleur ou de saignement, demandez un avis médical.</p>
-    </section>
+    <div className="mx-auto max-w-[860px] animate-[fadeIn_240ms_ease-out]">
+      <div className="mb-6"><p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#087f62]">Bibliothèque de conseils</p><h1 className="mt-2 text-[28px] font-extrabold tracking-[-0.04em] text-[#17212b] dark:text-white">Conseils pour votre peau</h1><p className="mt-2 max-w-[560px] text-[11px] leading-5 text-[#69737c] dark:text-slate-400">Choisissez un dossier pour découvrir des conseils pratiques sur un sujet précis.</p></div>
+      <div className="grid gap-3 sm:grid-cols-2">{adviceFolders.map(({ id, title, summary }, index) => (
+        <button key={id} onClick={() => setOpenFolderId(id)} className="group relative flex min-h-[118px] items-start gap-3 overflow-hidden rounded-[12px] border border-[#e7e8ee] bg-white p-4 text-left shadow-[0_7px_20px_rgba(55,57,92,0.035)] transition hover:-translate-y-0.5 hover:border-[#bce8d5] hover:shadow-[0_10px_24px_rgba(8,127,98,0.09)] dark:border-white/10 dark:bg-[#101d1b]">
+          <span className="absolute left-4 top-0 h-1 w-12 rounded-b-full bg-[#8bd2b1]" />
+          <span className="mt-1 grid size-10 shrink-0 place-items-center rounded-[9px] bg-[#eaf9f2] text-[#087f62] transition group-hover:bg-[#087f62] group-hover:text-white"><Folder size={19} /></span>
+          <span className="min-w-0 flex-1 pt-1"><span className="block text-[8px] font-bold uppercase tracking-[0.15em] text-[#8b949b]">Dossier {String(index + 1).padStart(2, "0")}</span><span className="mt-1 block text-[12px] font-extrabold text-[#303942] dark:text-slate-100">{title}</span><span className="mt-1 block text-[9px] leading-4 text-[#7b858e] dark:text-slate-400">{summary}</span></span>
+          <ChevronRight size={14} className="mt-7 shrink-0 text-[#a9b1b7] transition group-hover:translate-x-0.5 group-hover:text-[#087f62]" aria-hidden="true" />
+        </button>
+      ))}</div>
+      <p className="mt-5 rounded-[8px] bg-[#f5f9f7] px-3 py-2.5 text-[9px] leading-4 text-[#69737c] dark:bg-white/5 dark:text-slate-300">Les conseils présentés sont généraux. Ils ne constituent pas un diagnostic et ne remplacent pas une consultation.</p>
+    </div>
   );
 }
 
@@ -514,10 +533,10 @@ export default function Home({ onLogout = () => undefined }: { onLogout?: () => 
         <div className="min-w-0 flex-1">
           <Topbar theme={theme} onOpenMenu={() => setMobileMenuOpen(true)} onToggleTheme={toggleTheme ?? (() => undefined)} onOpenProfile={() => { setSection("settings"); setResult(null); setStatus("idle"); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
           <main className={cn("px-4 pb-12 sm:px-7 lg:px-12", section === "dashboard" ? "pt-14 sm:pt-16 lg:pt-20" : "pt-11 lg:pt-16")}>
-            {section === "settings" ? <SettingsPanel profile={profile} onSaveProfile={saveProfile} language={language} onLanguageChange={updateLanguage} palette={palette} onPaletteChange={setPalette} fontSize={fontSize} onFontSizeChange={setFontSize} analysisCount={history.length} onClearHistory={() => { if (window.confirm(language === "fr" ? "Effacer tout l’historique des analyses ?" : "Clear all analysis history?")) { setHistory([]); setResult(null); toast.success(language === "fr" ? "Historique effacé." : "History cleared."); } }} onBack={() => setSection("dashboard")} /> : section === "history" ? <HistoryView items={history} onBack={resetAnalysis} onOpenItem={openHistoryItem} /> : status === "result" && result ? <ResultView image={image} result={result} onBack={() => { setStatus("idle"); setResult(null); }} onNewAnalysis={resetAnalysis} /> : (
+            {section === "settings" ? <SettingsPanel profile={profile} onSaveProfile={saveProfile} language={language} onLanguageChange={updateLanguage} palette={palette} onPaletteChange={setPalette} fontSize={fontSize} onFontSizeChange={setFontSize} analysisCount={history.length} onClearHistory={() => { if (window.confirm(language === "fr" ? "Effacer tout l’historique des analyses ?" : "Clear all analysis history?")) { setHistory([]); setResult(null); toast.success(language === "fr" ? "Historique effacé." : "History cleared."); } }} onBack={() => setSection("dashboard")} /> : section === "advice" ? <AdviceView /> : section === "history" ? <HistoryView items={history} onBack={resetAnalysis} onOpenItem={openHistoryItem} /> : status === "result" && result ? <ResultView image={image} result={result} onBack={() => { setStatus("idle"); setResult(null); }} onNewAnalysis={resetAnalysis} /> : (
               <div className="mx-auto max-w-[760px]">
                 <SectionHeading title={language === "fr" ? `Bonjour ${profile.name || "Ania"}, que souhaitez-vous analyser aujourd’hui ?` : `Hello ${profile.name || "Ania"}, what would you like to analyze today?`} description={language === "fr" ? "Mode démonstration actif : réponse simulée, IA de reconnaissance en préparation" : "Demo mode is active: simulated result, image-recognition AI is in development"} />
-                <div className="mx-auto mt-7 max-w-[670px]"><UploadComposer image={image} intake={intake} onIntakeChange={setIntake} status={status} onImageSelected={replaceImage} onRemoveImage={removeImage} onStartAnalysis={startAnalysis} /><TrustNote /><QuickActions onUpload={handleFilePicker} onHistory={() => setSection("history")} /><SkinCareTips /></div>
+                <div className="mx-auto mt-7 max-w-[670px]"><UploadComposer image={image} intake={intake} onIntakeChange={setIntake} status={status} onImageSelected={replaceImage} onRemoveImage={removeImage} onStartAnalysis={startAnalysis} /><TrustNote /><QuickActions onUpload={handleFilePicker} onHistory={() => setSection("history")} /></div>
                 <div className="mt-10 flex justify-center gap-5 text-[9px] text-[#9aa3a9]"><span className="flex items-center gap-1"><Info size={11} className="text-[#087f62]" /> N’utilisez pas de photo identifiante</span><span className="flex items-center gap-1"><Zap size={11} className="text-[#087f62]" /> Réponse simulée · IA en préparation</span></div>
               </div>
             )}
