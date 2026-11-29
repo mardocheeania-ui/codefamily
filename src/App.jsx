@@ -682,7 +682,7 @@ function AnalyseForm({ go }) {
 
 export default function App() {
   const [dark, setDark] = useState(false);
-  const [page, setPage] = useState("home"); // home | signup | connexion | dashboard | analyse
+  const [page, setPage] = useState(() => new URLSearchParams(window.location.search).get("demo") === "dashboard" ? "dashboard" : "home"); // home | signup | connexion | dashboard | analyse
   const [menu, setMenu] = useState(false);
 
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);

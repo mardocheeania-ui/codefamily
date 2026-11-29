@@ -247,6 +247,7 @@ function ImagePreview({ image, disabled, onRemove, onReplace }: { image: Selecte
 
 function UploadComposer({ image, intake, onIntakeChange, status, onImageSelected, onRemoveImage, onStartAnalysis }: { image: SelectedImage | null; intake: SkinIntake; onIntakeChange: (intake: SkinIntake) => void; status: AnalysisStatus; onImageSelected: (image: SelectedImage) => void; onRemoveImage: () => void; onStartAnalysis: (intake: SkinIntake) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const update = <K extends keyof SkinIntake>(key: K, value: SkinIntake[K]) => onIntakeChange({ ...intake, [key]: value });
   const toggleListValue = (key: "symptoms" | "appearance", value: string) => {
     const current = intake[key];
@@ -284,8 +285,12 @@ function UploadComposer({ image, intake, onIntakeChange, status, onImageSelected
         </button>
       )}
       <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleChange} />
-      <div className="space-y-4 px-4 py-4 sm:px-5">
-        <div><p className="text-[12px] font-extrabold text-[#26343d]">Quelques informations sur la zone</p><p className="mt-1 text-[9px] leading-4 text-[#7b858e]">Ces détails aideront à contextualiser la photo. Répondez selon ce que vous savez ; les champs sont facultatifs sauf la zone concernée.</p></div>
+      <button type="button" aria-expanded={formOpen} aria-controls="skin-intake-fields" onClick={() => setFormOpen((open) => !open)} className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-[#f9fffc] sm:px-5">
+        <span className="min-w-0 flex-1"><span className="block text-[12px] font-extrabold text-[#26343d]">Quelques informations sur la zone</span><span className="mt-1 block text-[9px] leading-4 text-[#7b858e]">Ouvrez le formulaire pour préciser vos symptômes et leur évolution.</span></span>
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[7px] bg-[#eaf9f2] px-2.5 py-2 text-[9px] font-bold text-[#087f62]">{formOpen ? "Masquer" : "Afficher"}<ChevronRight size={12} className={cn("transition-transform", formOpen && "rotate-90")} /></span>
+      </button>
+      {formOpen && <div id="skin-intake-fields" className="space-y-4 border-t border-[#efeff3] px-4 py-4 sm:px-5">
+        <p className="text-[9px] leading-4 text-[#7b858e]">Ces détails aideront à contextualiser la photo. Répondez selon ce que vous savez ; les champs sont facultatifs sauf la zone concernée.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><label className={labelClass} htmlFor="onset-date">Quand le problème est-il apparu ?</label><input id="onset-date" type="date" max={new Date().toISOString().slice(0, 10)} value={intake.onsetDate} disabled={intake.onsetUnknown} onChange={(event) => update("onsetDate", event.target.value)} className={fieldClass} /><label className="mt-2 inline-flex items-center gap-2 text-[9px] text-[#69737c]"><input type="checkbox" checked={intake.onsetUnknown} onChange={(event) => onIntakeChange({ ...intake, onsetUnknown: event.target.checked, onsetDate: event.target.checked ? "" : intake.onsetDate })} className="accent-[#087f62]" />Je ne connais pas la date exacte</label></div>
           <div><label className={labelClass} htmlFor="body-area">Où se trouve la zone ? <span className="text-[#b24b4b]">*</span></label><select id="body-area" required value={intake.bodyArea} onChange={(event) => update("bodyArea", event.target.value)} className={fieldClass}><option value="">Choisir une zone</option><option>Visage ou cuir chevelu</option><option>Cou ou poitrine</option><option>Dos ou ventre</option><option>Bras ou mains</option><option>Jambes ou pieds</option><option>Autre zone externe</option><option>Je préfère ne pas préciser</option></select></div>
@@ -306,7 +311,7 @@ function UploadComposer({ image, intake, onIntakeChange, status, onImageSelected
           <button type="button" onClick={() => toast.info("Les pièces jointes seront bientôt disponibles.")} className="rounded-full p-1.5 text-[#51606a] transition hover:bg-[#eef8f4] hover:text-[#087f62]" aria-label="Ajouter un document"><Paperclip size={13} /></button>
           <button type="submit" disabled={status === "analyzing"} className="ml-auto inline-flex items-center gap-1.5 rounded-[8px] bg-[#087f62] px-3 py-2 text-[9px] font-bold text-white shadow-[0_5px_12px_rgba(8,127,98,0.16)] transition hover:bg-[#056e55] disabled:cursor-wait disabled:opacity-70">{status === "analyzing" ? <><LoaderCircle size={12} className="animate-spin" /> Préparation</> : <>Continuer <ArrowUpRight size={12} /></>}</button>
         </div>
-      </div>
+      </div>}
     </form>
   );
 }
