@@ -233,7 +233,7 @@ function SectionHeading({ eyebrow, title, description }: { eyebrow?: string; tit
   );
 }
 
-function ImagePreview({ image, disabled, onRemove, onReplace }: { image: SelectedImage; disabled: boolean; onRemove: () => void; onReplace: () => void }) {
+function ImagePreview({ image, disabled, onRemove, onReplace, onCamera }: { image: SelectedImage; disabled: boolean; onRemove: () => void; onReplace: () => void; onCamera: () => void }) {
   return (
     <div className="flex items-center gap-3 border-b border-[#efeff3] px-3 py-2.5">
       <img src={image.url} alt="Aperçu de la photo sélectionnée" className="size-10 rounded-[7px] object-cover ring-1 ring-black/5" />
@@ -244,14 +244,23 @@ function ImagePreview({ image, disabled, onRemove, onReplace }: { image: Selecte
         </div>
         <p className="mt-0.5 truncate text-[9px] text-[#77818a]">{image.isDemo ? "Illustration fictive · réponse simulée" : `${image.size ?? "Image locale"} · Image sélectionnée`}</p>
       </div>
-      <button disabled={disabled} onClick={onReplace} className="inline-flex items-center gap-1 text-[9px] font-semibold text-[#59636d] transition hover:text-[#087f62] disabled:cursor-not-allowed disabled:opacity-50"><RotateCcw size={11} /> Remplacer</button>
-      <button disabled={disabled} onClick={onRemove} aria-label="Retirer l’image" className="rounded-full p-1 text-[#69737c] transition hover:bg-[#fff1f0] hover:text-[#b24b4b] disabled:cursor-not-allowed disabled:opacity-50"><X size={13} /></button>
+      <div className="ml-auto flex items-center gap-2">
+        <button type="button" disabled={disabled} onClick={onCamera} aria-label="Prendre une photo avec la caméra" title="Prendre une photo" className="rounded-full p-1 text-[#087f62] transition hover:bg-[#eef8f4] disabled:cursor-not-allowed disabled:opacity-50"><Camera size={13} /></button>
+        <button type="button" disabled={disabled} onClick={onReplace} className="inline-flex items-center gap-1 text-[9px] font-semibold text-[#59636d] transition hover:text-[#087f62] disabled:cursor-not-allowed disabled:opacity-50"><RotateCcw size={11} /> Remplacer</button>
+        <button type="button" disabled={disabled} onClick={onRemove} aria-label="Retirer l’image" className="rounded-full p-1 text-[#69737c] transition hover:bg-[#fff1f0] hover:text-[#b24b4b] disabled:cursor-not-allowed disabled:opacity-50"><X size={13} /></button>
+      </div>
     </div>
   );
 }
 
 function UploadComposer({ image, intake, onIntakeChange, status, onImageSelected, onRemoveImage, onStartAnalysis }: { image: SelectedImage | null; intake: SkinIntake; onIntakeChange: (intake: SkinIntake) => void; status: AnalysisStatus; onImageSelected: (image: SelectedImage) => void; onRemoveImage: () => void; onStartAnalysis: (intake: SkinIntake) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const cameraRequestRef = useRef(0);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const [cameraLoading, setCameraLoading] = useState(false);
+  const [cameraError, setCameraError] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const update = <K extends keyof SkinIntake>(key: K, value: SkinIntake[K]) => onIntakeChange({ ...intake, [key]: value });
   const toggleListValue = (key: "symptoms" | "appearance", value: string) => {
@@ -264,32 +273,127 @@ function UploadComposer({ image, intake, onIntakeChange, status, onImageSelected
     <div className="mt-2 flex flex-wrap gap-2">{values.map((value) => <label key={value} className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[9px] font-medium transition", selected.includes(value) ? "border-[#8bd2b1] bg-[#eaf9f2] text-[#087f62]" : "border-[#e3e8e5] bg-white text-[#59656d] hover:border-[#b8dfcc]")}><input type="checkbox" checked={selected.includes(value)} onChange={() => onToggle(value)} className="accent-[#087f62]" />{value}</label>)}</div>
   );
 
-  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  useEffect(() => {
+    if (!cameraOpen || !cameraStream || !videoRef.current) return;
+    const video = videoRef.current;
+    video.srcObject = cameraStream;
+    void video.play().catch(() => setCameraError("La vidéo de la caméra n’a pas pu être démarrée."));
+    return () => {
+      video.srcObject = null;
+      cameraStream.getTracks().forEach((track) => track.stop());
+    };
+  }, [cameraOpen, cameraStream]);
+
+  useEffect(() => () => { cameraRequestRef.current += 1; }, []);
+
+  const selectImageFile = (file: File) => {
     if (!file.type.startsWith("image/")) {
       toast.error("Veuillez sélectionner une image.");
-      return;
+      return false;
     }
     if (file.size > 10 * 1024 * 1024) {
       toast.error("L’image doit faire moins de 10 Mo.");
-      return;
+      return false;
     }
     const imageUrl = URL.createObjectURL(file);
     onImageSelected({ name: file.name, file, size: `${(file.size / 1024 / 1024).toFixed(1)} Mo`, url: imageUrl });
+    return true;
+  };
+
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    selectImageFile(file);
     event.target.value = "";
+  };
+
+  const openCamera = async () => {
+    if (status === "analyzing" || cameraLoading) return;
+    const requestId = cameraRequestRef.current + 1;
+    cameraRequestRef.current = requestId;
+    setCameraError("");
+    setCameraOpen(true);
+    setCameraLoading(true);
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("La caméra n’est pas disponible dans ce navigateur. Essayez la sélection de fichier, sur HTTPS ou localhost.");
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+      if (cameraRequestRef.current !== requestId) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      setCameraStream(stream);
+    } catch (error) {
+      if (cameraRequestRef.current !== requestId) return;
+      const errorName = error instanceof Error ? error.name : "";
+      const message = errorName === "NotAllowedError" || errorName === "PermissionDeniedError"
+        ? "Accès refusé. Autorisez la caméra dans votre navigateur, ou choisissez une image depuis votre appareil."
+        : errorName === "NotFoundError"
+          ? "Aucune caméra compatible n’a été trouvée. Vous pouvez choisir une image depuis votre appareil."
+          : error instanceof Error ? error.message : "Impossible d’ouvrir la caméra. Choisissez plutôt une image depuis votre appareil.";
+      setCameraError(message);
+      toast.error("Impossible d’accéder à la caméra.");
+    } finally {
+      if (cameraRequestRef.current === requestId) setCameraLoading(false);
+    }
+  };
+
+  const closeCamera = () => {
+    cameraRequestRef.current += 1;
+    setCameraOpen(false);
+    setCameraLoading(false);
+    setCameraStream(null);
+    setCameraError("");
+  };
+
+  const captureCameraPhoto = () => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+      toast.info("Attendez que l’aperçu de la caméra soit prêt.");
+      return;
+    }
+    const requestId = cameraRequestRef.current;
+    const scale = Math.min(1, 1920 / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const context = canvas.getContext("2d");
+    if (!context) {
+      toast.error("Impossible de préparer la photo. Réessayez ou choisissez un fichier.");
+      return;
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (cameraRequestRef.current !== requestId) return;
+      if (!blob) {
+        toast.error("La capture a échoué. Réessayez ou choisissez un fichier.");
+        return;
+      }
+      const file = new File([blob], `photo-dermaorient-${Date.now()}.jpg`, { type: "image/jpeg" });
+      if (selectImageFile(file)) closeCamera();
+    }, "image/jpeg", 0.9);
   };
 
   return (
     <form onSubmit={(event) => { event.preventDefault(); onStartAnalysis(intake); }} className="overflow-hidden rounded-[12px] border border-[#e7e8ee] bg-white shadow-[0_13px_36px_rgba(55,57,92,0.07)]">
-      {image ? <ImagePreview image={image} disabled={status === "analyzing"} onRemove={onRemoveImage} onReplace={() => inputRef.current?.click()} /> : (
-        <button disabled={status === "analyzing"} onClick={() => inputRef.current?.click()} className="flex w-full items-center gap-3 border-b border-dashed border-[#dfe3e5] px-4 py-4 text-left transition hover:bg-[#f9fffc] disabled:cursor-not-allowed disabled:opacity-60">
-          <span className="grid size-10 place-items-center rounded-[9px] bg-[#eaf9f2] text-[#087f62]"><ImagePlus size={17} /></span>
-          <span><span className="block text-[11px] font-bold text-[#26303a]">Ajoutez une photo de la zone concernée</span><span className="mt-1 block text-[9px] text-[#7b858e]">JPG, PNG ou WEBP · 10 Mo maximum</span></span>
-          <Upload size={15} className="ml-auto text-[#087f62]" />
-        </button>
+      {image ? <ImagePreview image={image} disabled={status === "analyzing"} onRemove={onRemoveImage} onReplace={() => inputRef.current?.click()} onCamera={openCamera} /> : (
+        <div className="grid gap-2 border-b border-dashed border-[#dfe3e5] px-4 py-4 sm:grid-cols-[1fr_auto]">
+          <button type="button" disabled={status === "analyzing"} onClick={() => inputRef.current?.click()} className="flex w-full items-center gap-3 text-left transition hover:bg-[#f9fffc] disabled:cursor-not-allowed disabled:opacity-60">
+            <span className="grid size-10 place-items-center rounded-[9px] bg-[#eaf9f2] text-[#087f62]"><ImagePlus size={17} /></span>
+            <span><span className="block text-[11px] font-bold text-[#26303a]">Ajoutez une photo de la zone concernée</span><span className="mt-1 block text-[9px] text-[#7b858e]">JPG, PNG ou WEBP · 10 Mo maximum</span></span>
+            <Upload size={15} className="ml-auto text-[#087f62]" />
+          </button>
+          <button type="button" disabled={status === "analyzing"} onClick={openCamera} className="inline-flex items-center justify-center gap-2 rounded-[8px] border border-[#bfe2d2] px-3 py-2 text-[10px] font-bold text-[#087f62] transition hover:bg-[#f4fbf7] disabled:cursor-not-allowed disabled:opacity-60"><Camera size={14} /> Prendre une photo</button>
+        </div>
       )}
       <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleChange} />
+      {cameraOpen && <div className="border-b border-[#efeff3] bg-[#f8fbfa] p-4 sm:p-5">
+        <div className="mb-3 flex items-center justify-between gap-3"><div><p className="text-[11px] font-extrabold text-[#26343d]">Prendre une photo</p><p className="mt-1 text-[9px] text-[#69737c]">Placez la zone dans le cadre puis capturez l’image.</p></div><button type="button" onClick={closeCamera} aria-label="Fermer la caméra" className="rounded-full p-1.5 text-[#69737c] transition hover:bg-white hover:text-[#087f62]"><X size={15} /></button></div>
+        {cameraLoading ? <div className="grid min-h-40 place-items-center rounded-[9px] bg-[#e8eeeb] text-[10px] text-[#59656d]">Ouverture de la caméra…</div> : cameraError ? <div role="alert" className="rounded-[9px] border border-[#f0cf83] bg-[#fff8e7] p-3 text-[10px] leading-5 text-[#69551f]">{cameraError}<button type="button" onClick={() => inputRef.current?.click()} className="ml-1 font-bold underline underline-offset-2">Choisir une image</button></div> : <video ref={videoRef} autoPlay playsInline muted aria-label="Aperçu de la caméra" className="max-h-[360px] w-full rounded-[9px] bg-black object-contain" />}
+        <p className="mt-2 text-[9px] leading-4 text-[#7b858e]">L’accès nécessite votre autorisation et une page sécurisée (HTTPS ou localhost). En mode démonstration, la photo reste dans l’onglet et n’est pas envoyée à une IA.</p>
+        <div className="mt-3 flex justify-end gap-2"><button type="button" onClick={closeCamera} className="rounded-[8px] border border-[#dce5e1] px-3 py-2 text-[10px] font-bold text-[#59656d] transition hover:bg-white">Annuler</button><button type="button" disabled={cameraLoading || Boolean(cameraError)} onClick={captureCameraPhoto} className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#087f62] px-3 py-2 text-[10px] font-bold text-white transition hover:bg-[#056e55] disabled:cursor-not-allowed disabled:opacity-50"><Camera size={13} /> Capturer la photo</button></div>
+      </div>}
       <button type="button" aria-expanded={formOpen} aria-controls="skin-intake-fields" onClick={() => setFormOpen((open) => !open)} className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-[#f9fffc] sm:px-5">
         <span className="min-w-0 flex-1"><span className="block text-[12px] font-extrabold text-[#26343d]">Quelques informations sur la zone</span><span className="mt-1 block text-[9px] leading-4 text-[#7b858e]">Ouvrez le formulaire pour préciser vos symptômes et leur évolution.</span></span>
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[7px] bg-[#eaf9f2] px-2.5 py-2 text-[9px] font-bold text-[#087f62]">{formOpen ? "Masquer" : "Afficher"}<ChevronRight size={12} className={cn("transition-transform", formOpen && "rotate-90")} /></span>
@@ -312,7 +416,7 @@ function UploadComposer({ image, intake, onIntakeChange, status, onImageSelected
         </div>
         <p className="rounded-[8px] bg-[#f5f9f7] px-3 py-2 text-[9px] leading-4 text-[#69737c]">N’indiquez pas votre nom ni d’autres informations identifiantes. En mode démo, ces réponses et la photo ne sont pas envoyées à une IA.</p>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => toast.info("La caméra sera disponible dans la version mobile.")} className="rounded-full p-1.5 text-[#51606a] transition hover:bg-[#eef8f4] hover:text-[#087f62]" aria-label="Prendre une photo"><Camera size={13} /></button>
+          <button type="button" onClick={openCamera} disabled={status === "analyzing"} className="rounded-full p-1.5 text-[#51606a] transition hover:bg-[#eef8f4] hover:text-[#087f62] disabled:cursor-not-allowed disabled:opacity-50" aria-label="Prendre une photo" title="Prendre une photo"><Camera size={13} /></button>
           <button type="button" onClick={() => toast.info("Les pièces jointes seront bientôt disponibles.")} className="rounded-full p-1.5 text-[#51606a] transition hover:bg-[#eef8f4] hover:text-[#087f62]" aria-label="Ajouter un document"><Paperclip size={13} /></button>
           <button type="submit" disabled={status === "analyzing"} className="ml-auto inline-flex items-center gap-1.5 rounded-[8px] bg-[#087f62] px-3 py-2 text-[9px] font-bold text-white shadow-[0_5px_12px_rgba(8,127,98,0.16)] transition hover:bg-[#056e55] disabled:cursor-wait disabled:opacity-70">{status === "analyzing" ? <><LoaderCircle size={12} className="animate-spin" /> Préparation</> : <>Continuer <ArrowUpRight size={12} /></>}</button>
         </div>
